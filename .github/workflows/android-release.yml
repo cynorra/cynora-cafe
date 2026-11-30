@@ -1,5 +1,8 @@
 name: Android CI/CD Signed AAB Build
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ main ]
@@ -81,3 +84,7 @@ jobs:
           name: tarla-kafe-release-apk-v${{ github.run_number }}
           path: android/build/outputs/apk/release/*.apk
           if-no-files-found: warn
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/cafe-tarla-cynora.jks" android/google-services.json
