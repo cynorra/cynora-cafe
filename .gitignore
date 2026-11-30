@@ -1,0 +1,24 @@
+# Gradle & Build
+.gradle/
+build/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local / IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Secrets & Signing
+*.jks
+*.keystore
+keystore.properties
+android/google-services.json
+
+# libGDX extracted Android native libs (regenerated on build)
+android/libs/

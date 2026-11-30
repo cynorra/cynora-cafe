@@ -1,0 +1,22 @@
+{
+  "name": "Tarla & Kafe 12-Color Pastel Palette",
+  "rules": {
+    "outline": false,
+    "lightDirection": "top-left",
+    "softShadow": true
+  },
+  "colors": {
+    "creamBg": "#FAF3E8",
+    "warmSurface": "#F2E4CE",
+    "softBrown": "#7A553E",
+    "espressoText": "#3E2A20",
+    "meadowGreen": "#89C279",
+    "leafDark": "#5B9455",
+    "wheatGold": "#F0C565",
+    "tomatoCoral": "#E86F5A",
+    "strawberryPink": "#F28BA8",
+    "milkWhite": "#FFFDF8",
+    "skyPastel": "#8EC7E8",
+    "gemLavender": "#A68CE0"
+  }
+}
