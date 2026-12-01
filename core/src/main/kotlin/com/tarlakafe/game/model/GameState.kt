@@ -19,6 +19,8 @@ data class GameState(
     var totalOrdersServed: Int = 0,
     var dailyFreeGemsClaimed: Int = 0,
     var lastGemResetDay: Long = 0L,
+    var dailyAiLinesUsed: Int = 0,
+    var lastAiResetDay: Long = 0L,
     var lastSavedEpochMs: Long = 0L,
     var cropsInventory: MutableMap<String, Int> = mutableMapOf(
         CropId.WHEAT.name to 4,

@@ -7,14 +7,48 @@ import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
+import com.tarlakafe.game.platform.RemoteConfigSnapshot
 
 /**
- * Offline-safe Firebase Spark bridge (Anonymous Auth, Firestore backup, Analytics).
+ * Offline-safe Firebase Spark bridge (Anonymous Auth, Firestore backup, Remote Config, Analytics).
  * Gracefully degrades until android/google-services.json is added.
  */
 class FirebaseSyncManager(private val context: Context) {
 
+    @Volatile
+    private var cachedConfig: RemoteConfigSnapshot = RemoteConfigSnapshot()
+
     fun isConfigured(): Boolean = FirebaseApp.getApps(context).isNotEmpty()
+
+    fun initializeRemoteConfig() {
+        if (!isConfigured()) return
+        try {
+            val rc = FirebaseRemoteConfig.getInstance()
+            val settings = FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(3600)
+                .build()
+            rc.setConfigSettingsAsync(settings)
+            rc.setDefaultsAsync(
+                mapOf(
+                    "ai_dialogue_enabled" to true,
+                    "seasonal_bonus_multiplier" to 1.20
+                )
+            )
+            rc.fetchAndActivate().addOnCompleteListener {
+                cachedConfig = RemoteConfigSnapshot(
+                    aiDialogueEnabled = rc.getBoolean("ai_dialogue_enabled"),
+                    seasonalBonusMultiplier = rc.getDouble("seasonal_bonus_multiplier").toFloat()
+                        .coerceIn(1.0f, 2.0f)
+                )
+            }
+        } catch (_: Throwable) {
+            // Keep safe defaults when offline or unconfigured
+        }
+    }
+
+    fun currentRemoteConfig(): RemoteConfigSnapshot = cachedConfig
 
     fun testConnection(onResult: (ok: Boolean, message: String) -> Unit) {
         if (!isConfigured()) {

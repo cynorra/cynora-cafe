@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Stage
+import com.badlogic.gdx.scenes.scene2d.ui.Image
 import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -15,6 +16,7 @@ import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.ScreenUtils
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import com.tarlakafe.game.TarlaKafeGame
+import com.tarlakafe.game.model.CafeOrder
 import com.tarlakafe.game.model.CharacterCatalog
 import com.tarlakafe.game.model.CharacterId
 import com.tarlakafe.game.model.CropId
@@ -23,8 +25,10 @@ import com.tarlakafe.game.model.GameEngine
 import com.tarlakafe.game.model.RecipeId
 
 /**
- * Vertical Slice (Gate 2) main screen with 5 playable tabs:
+ * Vertical Slice (Gate 2+) main screen with 5 playable tabs:
  * Farm -> Kitchen -> Cafe (Remembering Customers) -> Invest -> Regulars Notebook.
+ * Includes Nunito Turkish fonts, flat pastel icons, squash/particle/steam micro-animations,
+ * and hybrid AI milestone dialogue enrichment.
  */
 class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
 
@@ -32,15 +36,19 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
 
     private val stage = Stage(ExtendViewport(480f, 820f))
     private val palette = UiPalette()
+    private val fonts = FontManager()
+    private val icons = IconFactory(palette)
+    private val effects = CozyEffectsOverlay(palette, fonts.bodyFont)
 
-    private val smallFont = BitmapFont().apply { data.setScale(1.15f) }
-    private val bodyFont = BitmapFont().apply { data.setScale(1.3f) }
-    private val titleFont = BitmapFont().apply { data.setScale(1.75f) }
+    private val smallFont: BitmapFont get() = fonts.smallFont
+    private val bodyFont: BitmapFont get() = fonts.bodyFont
+    private val titleFont: BitmapFont get() = fonts.titleFont
 
     private var activeTab: Tab = Tab.CAFE
     private var selectedSeed: CropId = CropId.WHEAT
     private var statusMessage: String = ""
     private var timerAccum: Float = 0f
+    private val aiRequestedOrders = mutableSetOf<String>()
 
     private lateinit var hudLabel: Label
     private lateinit var statusLabel: Label
@@ -107,6 +115,7 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         root.add(navBar).growX().padTop(6f)
 
         stage.addActor(root)
+        stage.addActor(effects)
         refreshHud()
     }
 
@@ -163,6 +172,9 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             Tab.INVEST -> buildInvestTab()
             Tab.NOTEBOOK -> buildNotebookTab()
         }
+        effects.steamEnabled = (activeTab == Tab.CAFE)
+        effects.steamOriginX = stage.viewport.worldWidth * 0.14f
+        effects.steamOriginY = stage.viewport.worldHeight - 175f
         refreshHud()
     }
 
@@ -291,21 +303,32 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
                 val cropDef = EconomyCatalog.crop(CropId.valueOf(plot.cropId))
                 val remMs = plot.remainingMs(nowMs)
                 if (remMs == 0L) {
+                    val harvestRow = Table()
+                    harvestRow.add(Image(icons.cropIcon(cropDef.id))).size(38f).padRight(8f)
                     val btn = createButton("#${idx + 1}  ${s.cropName(cropDef)} (+${cropDef.yieldPerHarvest}) - ${s.plotReady}", palette.meadowGreen, bodyFont) {
                         val res = eng.harvestPlot(idx, System.currentTimeMillis())
                         game.persistState()
                         val msg = if (s.isTurkish) res.messageTr else res.messageEn
                         setStatus(if (res.leveledUp) "$msg | ${s.levelUpBanner(game.state.starLevel)}" else msg)
+                        if (res.ok) {
+                            effects.spawnStarBurst(stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.55f, palette.meadowGreen)
+                            effects.spawnFloatingToast("+${cropDef.yieldPerHarvest} ${s.cropName(cropDef)}", stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.58f, palette.leafDark)
+                        }
                         if (res.leveledUp) {
                             game.platform.logAnalyticsEvent("level_up", mapOf("star" to game.state.starLevel.toString()))
+                            effects.spawnStarBurst(stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.72f, palette.wheatGold, count = 16)
                         }
                         rebuildTabContent()
                     }
-                    plotCard.add(btn).growX().height(52f)
+                    harvestRow.add(btn).growX().height(52f)
+                    plotCard.add(harvestRow).growX()
                 } else {
                     val title = "#${idx + 1}  ${s.cropName(cropDef)} · ${s.formatDuration(remMs)}" +
                         if (plot.watered) " (Watered)" else ""
-                    plotCard.add(Label(title, Label.LabelStyle(bodyFont, palette.espressoText))).left().row()
+                    val headerRow = Table()
+                    headerRow.add(Image(icons.cropIcon(cropDef.id))).size(32f).padRight(8f)
+                    headerRow.add(Label(title, Label.LabelStyle(bodyFont, palette.espressoText))).expandX().left()
+                    plotCard.add(headerRow).growX().row()
 
                     val actions = Table()
                     if (!plot.watered) {
@@ -453,6 +476,7 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         } else {
             "Tables: ${game.state.cafeTables} · Decor: ${game.state.decorScore} · Served: ${game.state.totalOrdersServed}"
         }
+        topBar.add(Image(icons.coffeeCupIcon())).size(34f).padRight(8f)
         topBar.add(Label(cafeSummary, Label.LabelStyle(smallFont, palette.espressoText))).expandX().left()
         topBar.add(createButton(s.shareCafeBtn, palette.strawberryPink, smallFont) {
             val body = if (s.isTurkish) {
@@ -486,8 +510,19 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             } else {
                 if (s.isTurkish) " · İlk Ziyaret!" else " · First Visit!"
             }
+            val expression = when {
+                order.replied -> CharacterExpression.HAPPY
+                stock >= 1 -> CharacterExpression.CONTENT
+                memory == null || memory.visits == 0 -> CharacterExpression.SURPRISED
+                else -> CharacterExpression.THOUGHTFUL
+            }
             val header = "${s.tableTitle(order.tableIndex)} — ${s.charName(cardDef)}$relText"
-            card.add(Label(header, Label.LabelStyle(bodyFont, palette.espressoText)).apply { wrap = true }).growX().left().row()
+            val charHeaderRow = Table()
+            charHeaderRow.add(Image(icons.characterAvatar(charId, expression))).size(44f).padRight(10f)
+            charHeaderRow.add(Label(header, Label.LabelStyle(bodyFont, palette.espressoText)).apply { wrap = true }).growX().left()
+            card.add(charHeaderRow).growX().row()
+
+            maybeRequestMilestoneAiLine(order, cardDef, recipeDef, nowMs)
 
             card.add(Label("\"${order.dialogueLine}\"", Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true })
                 .growX().left().padTop(4f).row()
@@ -523,9 +558,12 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
                 val msg = if (s.isTurkish) res.messageTr else res.messageEn
                 setStatus(if (res.leveledUp) "$msg | ${s.levelUpBanner(game.state.starLevel)}" else msg)
                 if (res.ok) {
+                    effects.spawnStarBurst(stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.55f, palette.wheatGold)
+                    effects.spawnFloatingToast("+${res.totalCoins}c (+${res.tipCoins} tip)", stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.60f, palette.leafDark)
                     game.platform.logAnalyticsEvent("serve_customer", mapOf("character" to charId.name))
                     if (res.leveledUp) {
                         game.platform.logAnalyticsEvent("level_up", mapOf("star" to game.state.starLevel.toString()))
+                        effects.spawnStarBurst(stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.72f, palette.strawberryPink, count = 16)
                     }
                 }
                 rebuildTabContent()
@@ -651,7 +689,11 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             val visits = mem?.visits ?: 0
             val bond = mem?.relationshipLevel ?: 1
             val header = "${s.charName(ch)}  ·  Lv.$bond ($visits)"
-            card.add(Label(header, Label.LabelStyle(bodyFont, palette.espressoText))).left().row()
+            val expr = if (visits > 0) CharacterExpression.HAPPY else CharacterExpression.THOUGHTFUL
+            val headerRow = Table()
+            headerRow.add(Image(icons.characterAvatar(ch.id, expr))).size(44f).padRight(10f)
+            headerRow.add(Label(header, Label.LabelStyle(bodyFont, palette.espressoText))).expandX().left()
+            card.add(headerRow).growX().row()
             card.add(Label(s.charPersonality(ch), Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true })
                 .growX().left().padTop(3f).row()
 
@@ -669,6 +711,34 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         }
     }
 
+    private fun maybeRequestMilestoneAiLine(
+        order: CafeOrder,
+        cardDef: com.tarlakafe.game.model.CharacterCard,
+        recipeDef: com.tarlakafe.game.model.RecipeDef,
+        nowMs: Long
+    ) {
+        val orderKey = "${order.tableIndex}_${order.characterId}_${order.arrivedAtMs}"
+        if (orderKey in aiRequestedOrders) return
+        val remote = game.platform.remoteConfig()
+        val trigger = game.aiDialogue.detectMilestone(cardDef.id, nowMs) ?: return
+        if (!game.aiDialogue.canUseAiToday(nowMs, remote.aiDialogueEnabled)) return
+
+        aiRequestedOrders.add(orderKey)
+        val prompt = game.aiDialogue.buildSafePrompt(cardDef, recipeDef, trigger, game.strings.isTurkish)
+        game.platform.requestAiDialogueLine(prompt) { rawLine ->
+            val validated = game.aiDialogue.validateOutput(rawLine)
+            if (validated != null && game.aiDialogue.consumeAiQuota(System.currentTimeMillis(), remote.aiDialogueEnabled)) {
+                Gdx.app.postRunnable {
+                    order.dialogueLine = validated
+                    game.persistState()
+                    if (activeTab == Tab.CAFE) {
+                        rebuildTabContent()
+                    }
+                }
+            }
+        }
+    }
+
     private fun createButton(label: String, color: Color, btnFont: BitmapFont, onClick: () -> Unit): TextButton {
         val downColor = color.cpy().mul(0.88f)
         val style = TextButton.TextButtonStyle().apply {
@@ -678,9 +748,11 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             fontColor = palette.espressoText
         }
         return TextButton(label, style).apply {
+            isTransform = true
             labelCell.pad(4f)
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
+                    CozyEffectsOverlay.applySquashBounce(this@apply)
                     onClick()
                 }
             })
@@ -712,9 +784,9 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
 
     override fun dispose() {
         stage.dispose()
-        smallFont.dispose()
-        bodyFont.dispose()
-        titleFont.dispose()
+        fonts.dispose()
+        icons.dispose()
+        effects.dispose()
         palette.dispose()
     }
 }

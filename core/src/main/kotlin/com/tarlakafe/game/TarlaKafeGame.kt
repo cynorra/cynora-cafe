@@ -2,6 +2,7 @@ package com.tarlakafe.game
 
 import com.badlogic.gdx.Game
 import com.tarlakafe.game.i18n.Strings
+import com.tarlakafe.game.model.AiDialogueService
 import com.tarlakafe.game.model.GameEngine
 import com.tarlakafe.game.model.GameState
 import com.tarlakafe.game.model.OfflineSummary
@@ -22,6 +23,8 @@ class TarlaKafeGame(
         private set
     lateinit var engine: GameEngine
         private set
+    lateinit var aiDialogue: AiDialogueService
+        private set
 
     var pendingOfflineSummary: OfflineSummary? = null
 
@@ -30,6 +33,7 @@ class TarlaKafeGame(
         saveManager = LocalSaveManager()
         state = saveManager.loadLocal()
         engine = GameEngine(state)
+        aiDialogue = AiDialogueService(state)
 
         val nowMs = System.currentTimeMillis()
         pendingOfflineSummary = engine.calculateOfflineSummary(nowMs)

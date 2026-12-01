@@ -3,6 +3,7 @@ package com.tarlakafe.app.services
 import android.app.Activity
 import android.content.Intent
 import com.tarlakafe.game.platform.PlatformServices
+import com.tarlakafe.game.platform.RemoteConfigSnapshot
 import java.util.Locale
 
 class AndroidPlatformServices(private val activity: Activity) : PlatformServices {
@@ -12,6 +13,7 @@ class AndroidPlatformServices(private val activity: Activity) : PlatformServices
 
     fun initialize() {
         adMob.initialize()
+        firebase.initializeRemoteConfig()
     }
 
     override fun isTurkishLocale(): Boolean {
@@ -53,5 +55,17 @@ class AndroidPlatformServices(private val activity: Activity) : PlatformServices
             }
             activity.startActivity(Intent.createChooser(intent, title))
         }
+    }
+
+    override fun remoteConfig(): RemoteConfigSnapshot = firebase.currentRemoteConfig()
+
+    override fun requestAiDialogueLine(prompt: String, onResult: (String?) -> Unit) {
+        if (!firebase.isConfigured() || !firebase.currentRemoteConfig().aiDialogueEnabled) {
+            onResult(null)
+            return
+        }
+        // Firebase AI Logic (Gemini) hook point: falls back seamlessly to local template until
+        // Firebase AI Logic is enabled in the Firebase Console for this project.
+        onResult(null)
     }
 }

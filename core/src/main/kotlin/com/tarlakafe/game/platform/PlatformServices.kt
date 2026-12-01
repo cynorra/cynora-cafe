@@ -1,5 +1,10 @@
 package com.tarlakafe.game.platform
 
+data class RemoteConfigSnapshot(
+    val aiDialogueEnabled: Boolean = true,
+    val seasonalBonusMultiplier: Float = 1.20f
+)
+
 /**
  * Platform-specific services implemented by the Android module (AdMob, Firebase, Share).
  * Keeps :core completely decoupled from Android SDKs for fast unit testing.
@@ -20,6 +25,16 @@ interface PlatformServices {
     fun logAnalyticsEvent(name: String, params: Map<String, String> = emptyMap())
 
     fun shareTextCard(title: String, body: String)
+
+    fun remoteConfig(): RemoteConfigSnapshot = RemoteConfigSnapshot()
+
+    /**
+     * Optional Firebase AI Logic (Gemini) milestone dialogue request.
+     * Implementations must return null on error, offline, or when Remote Config disables AI.
+     */
+    fun requestAiDialogueLine(prompt: String, onResult: (String?) -> Unit) {
+        onResult(null)
+    }
 }
 
 object NoOpPlatformServices : PlatformServices {
