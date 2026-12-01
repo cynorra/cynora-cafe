@@ -2,7 +2,9 @@ package com.tarlakafe.game
 
 import com.badlogic.gdx.Game
 import com.tarlakafe.game.i18n.Strings
+import com.tarlakafe.game.model.GameEngine
 import com.tarlakafe.game.model.GameState
+import com.tarlakafe.game.model.OfflineSummary
 import com.tarlakafe.game.platform.NoOpPlatformServices
 import com.tarlakafe.game.platform.PlatformServices
 import com.tarlakafe.game.save.LocalSaveManager
@@ -18,11 +20,21 @@ class TarlaKafeGame(
         private set
     lateinit var state: GameState
         private set
+    lateinit var engine: GameEngine
+        private set
+
+    var pendingOfflineSummary: OfflineSummary? = null
 
     override fun create() {
         strings = Strings(isTurkish = platform.isTurkishLocale())
         saveManager = LocalSaveManager()
         state = saveManager.loadLocal()
+        engine = GameEngine(state)
+
+        val nowMs = System.currentTimeMillis()
+        pendingOfflineSummary = engine.calculateOfflineSummary(nowMs)
+        engine.spawnCustomersIfNeeded(nowMs, strings.isTurkish)
+
         setScreen(HomeScreen(this))
     }
 

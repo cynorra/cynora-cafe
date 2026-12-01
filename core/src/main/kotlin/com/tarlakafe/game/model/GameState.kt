@@ -13,18 +13,67 @@ data class GameState(
     var reputation: Int = 50,
     var menuSlots: Int = 2,
     var cafeTables: Int = 2,
+    var storageCapacity: Int = 24,
+    var wateringLevel: Int = 1,
+    var decorScore: Int = 0,
+    var totalOrdersServed: Int = 0,
+    var dailyFreeGemsClaimed: Int = 0,
+    var lastGemResetDay: Long = 0L,
     var lastSavedEpochMs: Long = 0L,
     var cropsInventory: MutableMap<String, Int> = mutableMapOf(
         CropId.WHEAT.name to 4,
         CropId.TOMATO.name to 2
     ),
-    var recipesInventory: MutableMap<String, Int> = mutableMapOf(),
+    var recipesInventory: MutableMap<String, Int> = mutableMapOf(
+        RecipeId.BREAD.name to 1
+    ),
+    var farmPlots: MutableList<FarmPlot> = mutableListOf(
+        FarmPlot(index = 0),
+        FarmPlot(index = 1),
+        FarmPlot(index = 2),
+        FarmPlot(index = 3)
+    ),
+    var activeMenu: MutableList<String> = mutableListOf(
+        RecipeId.BREAD.name,
+        RecipeId.GRILLED_SANDWICH.name
+    ),
+    var cafeOrders: MutableList<CafeOrder> = mutableListOf(),
+    var unlockedDecor: MutableList<String> = mutableListOf(),
+    var recentSatisfactions: MutableList<Int> = mutableListOf(60, 60, 60),
     var customerMemory: MutableMap<String, CustomerMemory> = mutableMapOf()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
     }
 }
+
+data class FarmPlot(
+    var index: Int = 0,
+    var cropId: String = "",
+    var plantedAtMs: Long = 0L,
+    var durationMs: Long = 0L,
+    var watered: Boolean = false
+) {
+    fun isEmpty(): Boolean = cropId.isBlank()
+
+    fun remainingMs(nowMs: Long): Long {
+        if (isEmpty()) return 0L
+        val endMs = plantedAtMs + durationMs
+        return (endMs - nowMs).coerceAtLeast(0L)
+    }
+
+    fun isReady(nowMs: Long): Boolean = !isEmpty() && remainingMs(nowMs) == 0L
+}
+
+data class CafeOrder(
+    var tableIndex: Int = 0,
+    var characterId: String = "",
+    var recipeId: String = "",
+    var arrivedAtMs: Long = 0L,
+    var dialogueLine: String = "",
+    var replied: Boolean = false,
+    var replyBonusCoins: Int = 0
+)
 
 data class CustomerMemory(
     var visits: Int = 0,
@@ -32,4 +81,13 @@ data class CustomerMemory(
     var favoriteRecipeId: String = "",
     var lastOrders: MutableList<String> = mutableListOf(),
     var oneLineMemory: String = ""
+)
+
+data class OfflineSummary(
+    val elapsedMinutes: Int,
+    val customersServed: Int,
+    val baseCoinsEarned: Int,
+    val featuredCharacterId: CharacterId,
+    val noteEn: String,
+    val noteTr: String
 )

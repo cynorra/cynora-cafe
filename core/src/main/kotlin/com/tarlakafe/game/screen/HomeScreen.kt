@@ -3,165 +3,682 @@ package com.tarlakafe.game.screen
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.ScreenAdapter
 import com.badlogic.gdx.graphics.Color
-import com.badlogic.gdx.graphics.Pixmap
-import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.BitmapFont
-import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.ui.Label
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.ScreenUtils
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import com.tarlakafe.game.TarlaKafeGame
+import com.tarlakafe.game.model.CharacterCatalog
+import com.tarlakafe.game.model.CharacterId
 import com.tarlakafe.game.model.CropId
+import com.tarlakafe.game.model.EconomyCatalog
+import com.tarlakafe.game.model.GameEngine
+import com.tarlakafe.game.model.RecipeId
 
 /**
- * Initial Scene2D shell using the 12-color pastel palette from Tab 1.pdf.
- * Provides Gate 1 verification actions (local harvest + save, AdMob test ad, Firebase ping).
+ * Vertical Slice (Gate 2) main screen with 5 playable tabs:
+ * Farm -> Kitchen -> Cafe (Remembering Customers) -> Invest -> Regulars Notebook.
  */
 class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
 
-    private val stage = Stage(ExtendViewport(480f, 800f))
-    private val font = BitmapFont().apply { data.setScale(1.45f) }
-    private val titleFont = BitmapFont().apply { data.setScale(2.1f) }
-    private val ownedTextures = mutableListOf<Texture>()
+    enum class Tab { FARM, KITCHEN, CAFE, INVEST, NOTEBOOK }
+
+    private val stage = Stage(ExtendViewport(480f, 820f))
+    private val palette = UiPalette()
+
+    private val smallFont = BitmapFont().apply { data.setScale(1.15f) }
+    private val bodyFont = BitmapFont().apply { data.setScale(1.3f) }
+    private val titleFont = BitmapFont().apply { data.setScale(1.75f) }
+
+    private var activeTab: Tab = Tab.CAFE
+    private var selectedSeed: CropId = CropId.WHEAT
+    private var statusMessage: String = ""
+    private var timerAccum: Float = 0f
 
     private lateinit var hudLabel: Label
     private lateinit var statusLabel: Label
-
-    // 12-color pastel palette
-    private val creamBg = Color.valueOf("FAF3E8")
-    private val warmSurface = Color.valueOf("F2E4CE")
-    private val espressoText = Color.valueOf("3E2A20")
-    private val meadowGreen = Color.valueOf("89C279")
-    private val wheatGold = Color.valueOf("F0C565")
-    private val skyPastel = Color.valueOf("8EC7E8")
-    private val gemLavender = Color.valueOf("A68CE0")
+    private lateinit var contentTable: Table
+    private lateinit var navBar: Table
 
     override fun show() {
         Gdx.input.inputProcessor = stage
-        buildUi()
-        refreshHud()
+        statusMessage = game.strings.statusReady
+        buildShell()
+        rebuildTabContent()
     }
 
-    private fun buildUi() {
+    private fun buildShell() {
         stage.clear()
         val s = game.strings
 
-        val titleStyle = Label.LabelStyle(titleFont, espressoText)
-        val bodyStyle = Label.LabelStyle(font, espressoText)
-
         val root = Table().apply {
             setFillParent(true)
-            pad(20f)
+            pad(12f)
         }
 
+        // Top HUD card
         val headerCard = Table().apply {
-            background = solidDrawable(warmSurface)
-            pad(16f)
+            background = palette.roundedCard(palette.warmSurface)
+            pad(10f)
         }
-        val titleLabel = Label(s.appTitle, titleStyle)
-        val taglineLabel = Label(s.tagline, bodyStyle)
-        hudLabel = Label("", bodyStyle).apply {
+        val titleLabel = Label(s.appTitle, Label.LabelStyle(titleFont, palette.espressoText))
+        val taglineLabel = Label(s.tagline, Label.LabelStyle(smallFont, palette.softBrown))
+        hudLabel = Label("", Label.LabelStyle(smallFont, palette.espressoText)).apply {
             setAlignment(Align.center)
             wrap = true
         }
-
         headerCard.add(titleLabel).row()
-        headerCard.add(taglineLabel).padTop(4f).row()
-        headerCard.add(hudLabel).growX().padTop(12f).row()
+        headerCard.add(taglineLabel).padTop(2f).row()
+        headerCard.add(hudLabel).growX().padTop(6f).row()
 
-        val harvestBtn = createButton(s.harvestWheatButton, meadowGreen) {
-            val current = game.state.cropsInventory[CropId.WHEAT.name] ?: 0
-            game.state.cropsInventory[CropId.WHEAT.name] = current + 2
-            game.state.xp += 5
-            game.persistState()
-            refreshHud()
-            statusLabel.setText(
-                if (s.isTurkish) "Buğday hasat edildi! Depo: ${current + 2}"
-                else "Harvested Wheat! Storage: ${current + 2}"
-            )
-        }
-
-        val adBtn = createButton(s.testAdButton, wheatGold) {
-            statusLabel.setText(if (s.isTurkish) "Ödüllü reklam açılıyor..." else "Opening rewarded ad...")
-            game.platform.showRewardedAd(
-                placement = "gate1_test",
-                onRewardEarned = {
-                    Gdx.app.postRunnable {
-                        game.state.gems += 1
-                        game.persistState()
-                        refreshHud()
-                        statusLabel.setText(if (s.isTurkish) "Reklam ödülü: +1 Elmas!" else "Ad reward: +1 Gem!")
-                    }
-                },
-                onUnavailable = { reason ->
-                    Gdx.app.postRunnable {
-                        statusLabel.setText("AdMob: $reason")
-                    }
-                }
-            )
-        }
-
-        val firebaseBtn = createButton(s.testFirebaseButton, skyPastel) {
-            statusLabel.setText(if (s.isTurkish) "Firebase kontrol ediliyor..." else "Checking Firebase...")
-            game.platform.testFirebaseConnection { ok, message ->
-                Gdx.app.postRunnable {
-                    statusLabel.setText("Firebase (${if (ok) "OK" else "INFO"}): $message")
-                }
-            }
-        }
-
-        statusLabel = Label(s.statusReady, bodyStyle).apply {
+        // Status feedback bar
+        statusLabel = Label(statusMessage, Label.LabelStyle(smallFont, palette.leafDark)).apply {
             setAlignment(Align.center)
             wrap = true
         }
 
-        val navBar = Table().apply {
-            background = solidDrawable(warmSurface)
-            pad(8f)
+        // Scrollable main content
+        contentTable = Table().apply {
+            top()
+            pad(4f)
         }
-        listOf(s.tabFarm, s.tabKitchen, s.tabCafe, s.tabInvest, s.tabNotebook).forEach { tabName ->
-            val tabBtn = createButton(tabName, gemLavender) {
-                statusLabel.setText("$tabName")
-            }
-            navBar.add(tabBtn).growX().height(48f).pad(3f)
+        val scrollPane = ScrollPane(contentTable).apply {
+            setFadeScrollBars(false)
+            setScrollingDisabled(true, false)
         }
+
+        // Bottom 5-tab navigation bar
+        navBar = Table().apply {
+            background = palette.roundedCard(palette.warmSurface)
+            pad(6f)
+        }
+        rebuildNavBar()
 
         root.add(headerCard).growX().row()
-        root.add(harvestBtn).growX().height(60f).padTop(24f).row()
-        root.add(adBtn).growX().height(60f).padTop(12f).row()
-        root.add(firebaseBtn).growX().height(60f).padTop(12f).row()
-        root.add(statusLabel).growX().padTop(20f).expandY().top().row()
-        root.add(navBar).growX().padTop(12f)
+        root.add(statusLabel).growX().padTop(6f).padBottom(4f).row()
+        root.add(scrollPane).grow().row()
+        root.add(navBar).growX().padTop(6f)
 
         stage.addActor(root)
+        refreshHud()
+    }
+
+    private fun rebuildNavBar() {
+        navBar.clearChildren()
+        val s = game.strings
+        val tabs = listOf(
+            Tab.FARM to s.tabFarm,
+            Tab.KITCHEN to s.tabKitchen,
+            Tab.CAFE to s.tabCafe,
+            Tab.INVEST to s.tabInvest,
+            Tab.NOTEBOOK to s.tabNotebook
+        )
+        tabs.forEach { (tab, label) ->
+            val bg = if (tab == activeTab) palette.wheatGold else palette.milkWhite
+            val btn = createButton(label, bg, smallFont) {
+                activeTab = tab
+                rebuildNavBar()
+                rebuildTabContent()
+            }
+            navBar.add(btn).growX().height(46f).pad(2f)
+        }
     }
 
     private fun refreshHud() {
         val st = game.state
+        val eng = game.engine
         val s = game.strings
-        val wheat = st.cropsInventory[CropId.WHEAT.name] ?: 0
         hudLabel.setText(
-            "${s.coinsLabel(st.coins)}  |  ${s.gemsLabel(st.gems)}\n" +
-                "${s.starLabel(st.starLevel)}  |  ${s.repLabel(st.reputation)}  |  Wheat: $wheat"
+            "${s.coinsLabel(st.coins)}  |  ${s.gemsLabel(st.gems)}  |  ${s.storageLabel(eng.totalStoredItems(), st.storageCapacity)}\n" +
+                "${s.starLabel(st.starLevel, st.xp, eng.xpToNextStar())}  |  ${s.repLabel(st.reputation)}"
         )
+        statusLabel.setText(statusMessage)
     }
 
-    private fun createButton(label: String, color: Color, onClick: () -> Unit): TextButton {
+    private fun setStatus(msg: String) {
+        statusMessage = msg
+        refreshHud()
+    }
+
+    private fun rebuildTabContent() {
+        contentTable.clearChildren()
+
+        // Show Offline Summary card at top if pending
+        val offline = game.pendingOfflineSummary
+        if (offline != null) {
+            contentTable.add(buildOfflineSummaryCard(offline)).growX().padBottom(10f).row()
+        }
+
+        when (activeTab) {
+            Tab.FARM -> buildFarmTab()
+            Tab.KITCHEN -> buildKitchenTab()
+            Tab.CAFE -> buildCafeTab()
+            Tab.INVEST -> buildInvestTab()
+            Tab.NOTEBOOK -> buildNotebookTab()
+        }
+        refreshHud()
+    }
+
+    private fun buildOfflineSummaryCard(summary: com.tarlakafe.game.model.OfflineSummary): Table {
+        val s = game.strings
+        val card = Table().apply {
+            background = palette.roundedCard(palette.wheatGold)
+            pad(12f)
+        }
+        val note = if (s.isTurkish) summary.noteTr else summary.noteEn
+        val detail = if (s.isTurkish) {
+            "${summary.elapsedMinutes} dk yoktun · ${summary.customersServed} müşteri · +${summary.baseCoinsEarned} altın"
+        } else {
+            "Away ${summary.elapsedMinutes}m · ${summary.customersServed} guests · +${summary.baseCoinsEarned} coins"
+        }
+        card.add(Label(s.welcomeBackTitle, Label.LabelStyle(bodyFont, palette.espressoText))).left().row()
+        card.add(Label(detail, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).growX().padTop(4f).row()
+        card.add(Label("\"$note\"", Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true }).growX().padTop(4f).row()
+
+        val btnRow = Table()
+        btnRow.add(createButton(s.claimCoinsBtn, palette.meadowGreen, smallFont) {
+            val earned = game.engine.claimOfflineSummary(summary, doubledByAd = false)
+            game.pendingOfflineSummary = null
+            game.persistState()
+            setStatus(if (s.isTurkish) "+$earned altın kasaya eklendi!" else "Collected +$earned coins!")
+            rebuildTabContent()
+        }).growX().height(40f).padRight(6f)
+
+        btnRow.add(createButton(s.claimDoubleAdBtn, palette.gemLavender, smallFont) {
+            game.platform.showRewardedAd(
+                placement = "offline_double",
+                onRewardEarned = {
+                    Gdx.app.postRunnable {
+                        val earned = game.engine.claimOfflineSummary(summary, doubledByAd = true)
+                        game.pendingOfflineSummary = null
+                        game.persistState()
+                        game.platform.logAnalyticsEvent("rewarded_ad", mapOf("placement" to "offline_double"))
+                        setStatus(if (s.isTurkish) "2x Reklam ödülü: +$earned altın!" else "2x Ad reward: +$earned coins!")
+                        rebuildTabContent()
+                    }
+                },
+                onUnavailable = { reason ->
+                    Gdx.app.postRunnable { setStatus("AdMob: $reason") }
+                }
+            )
+        }).growX().height(40f)
+
+        card.add(btnRow).growX().padTop(8f)
+        return card
+    }
+
+    // --- 1. FARM TAB ---
+
+    private fun buildFarmTab() {
+        val s = game.strings
+        val eng = game.engine
+        val nowMs = System.currentTimeMillis()
+
+        // Crop storage strip
+        val invCard = Table().apply {
+            background = palette.roundedCard(palette.milkWhite)
+            pad(8f)
+        }
+        val invText = EconomyCatalog.crops
+            .filter { it.unlockStar <= game.state.starLevel || eng.cropCount(it.id) > 0 }
+            .joinToString("  ·  ") { "${s.cropName(it)}: ${eng.cropCount(it.id)}" }
+        invCard.add(Label(invText, Label.LabelStyle(smallFont, palette.espressoText)).apply {
+            wrap = true
+            setAlignment(Align.center)
+        }).growX()
+        contentTable.add(invCard).growX().padBottom(8f).row()
+
+        // Seed selector
+        val seedCard = Table().apply {
+            background = palette.roundedCard(palette.warmSurface)
+            pad(8f)
+        }
+        seedCard.add(Label(s.selectSeedLabel, Label.LabelStyle(smallFont, palette.softBrown))).left().colspan(3).padBottom(6f).row()
+        EconomyCatalog.crops.forEachIndexed { idx, crop ->
+            val unlocked = crop.unlockStar <= game.state.starLevel
+            val seedCost = GameEngine.seedCostCoins(crop.id)
+            val label = if (unlocked) {
+                "${s.cropName(crop)}\n${seedCost}c · ${s.formatDuration(eng.effectiveGrowDurationMs(crop.id))}"
+            } else {
+                "${s.cropName(crop)}\n★${crop.unlockStar}"
+            }
+            val bg = when {
+                !unlocked -> palette.creamBg
+                selectedSeed == crop.id -> palette.meadowGreen
+                else -> palette.milkWhite
+            }
+            val btn = createButton(label, bg, smallFont) {
+                if (unlocked) {
+                    selectedSeed = crop.id
+                    rebuildTabContent()
+                } else {
+                    setStatus(if (s.isTurkish) "${s.cropName(crop)} ${crop.unlockStar}. Yıldızda açılır" else "${s.cropName(crop)} unlocks at Star ${crop.unlockStar}")
+                }
+            }
+            seedCard.add(btn).growX().height(54f).pad(3f)
+            if ((idx + 1) % 3 == 0) seedCard.row()
+        }
+        contentTable.add(seedCard).growX().padBottom(10f).row()
+
+        // Farm plots
+        game.state.farmPlots.forEachIndexed { idx, plot ->
+            val plotCard = Table().apply {
+                val bg = when {
+                    plot.isEmpty() -> palette.milkWhite
+                    plot.isReady(nowMs) -> palette.meadowGreen
+                    else -> palette.warmSurface
+                }
+                background = palette.roundedCard(bg)
+                pad(10f)
+            }
+
+            if (plot.isEmpty()) {
+                val btn = createButton("#${idx + 1}  ${s.plotEmpty} (${s.cropName(EconomyCatalog.crop(selectedSeed))})", palette.milkWhite, smallFont) {
+                    val res = eng.plantCrop(idx, selectedSeed, System.currentTimeMillis())
+                    game.persistState()
+                    setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                    rebuildTabContent()
+                }
+                plotCard.add(btn).growX().height(48f)
+            } else {
+                val cropDef = EconomyCatalog.crop(CropId.valueOf(plot.cropId))
+                val remMs = plot.remainingMs(nowMs)
+                if (remMs == 0L) {
+                    val btn = createButton("#${idx + 1}  ${s.cropName(cropDef)} (+${cropDef.yieldPerHarvest}) - ${s.plotReady}", palette.meadowGreen, bodyFont) {
+                        val res = eng.harvestPlot(idx, System.currentTimeMillis())
+                        game.persistState()
+                        val msg = if (s.isTurkish) res.messageTr else res.messageEn
+                        setStatus(if (res.leveledUp) "$msg | ${s.levelUpBanner(game.state.starLevel)}" else msg)
+                        if (res.leveledUp) {
+                            game.platform.logAnalyticsEvent("level_up", mapOf("star" to game.state.starLevel.toString()))
+                        }
+                        rebuildTabContent()
+                    }
+                    plotCard.add(btn).growX().height(52f)
+                } else {
+                    val title = "#${idx + 1}  ${s.cropName(cropDef)} · ${s.formatDuration(remMs)}" +
+                        if (plot.watered) " (Watered)" else ""
+                    plotCard.add(Label(title, Label.LabelStyle(bodyFont, palette.espressoText))).left().row()
+
+                    val actions = Table()
+                    if (!plot.watered) {
+                        actions.add(createButton(s.waterBtn, palette.skyPastel, smallFont) {
+                            val res = eng.waterPlot(idx, System.currentTimeMillis())
+                            game.persistState()
+                            setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                            rebuildTabContent()
+                        }).growX().height(36f).padRight(4f)
+                    }
+                    actions.add(createButton(s.speedGemBtn, palette.gemLavender, smallFont) {
+                        val res = eng.speedUpPlot(idx, useGem = true, nowMs = System.currentTimeMillis())
+                        game.persistState()
+                        setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                        rebuildTabContent()
+                    }).growX().height(36f).padRight(4f)
+
+                    actions.add(createButton(s.speedAdBtn, palette.wheatGold, smallFont) {
+                        game.platform.showRewardedAd(
+                            placement = "farm_speedup",
+                            onRewardEarned = {
+                                Gdx.app.postRunnable {
+                                    val res = eng.speedUpPlot(idx, useGem = false, nowMs = System.currentTimeMillis())
+                                    game.persistState()
+                                    game.platform.logAnalyticsEvent("rewarded_ad", mapOf("placement" to "farm_speedup"))
+                                    setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                                    rebuildTabContent()
+                                }
+                            },
+                            onUnavailable = { reason ->
+                                Gdx.app.postRunnable { setStatus("AdMob: $reason") }
+                            }
+                        )
+                    }).growX().height(36f)
+                    plotCard.add(actions).growX().padTop(6f)
+                }
+            }
+            contentTable.add(plotCard).growX().padBottom(8f).row()
+        }
+    }
+
+    // --- 2. KITCHEN TAB ---
+
+    private fun buildKitchenTab() {
+        val s = game.strings
+        val eng = game.engine
+        val nowMs = System.currentTimeMillis()
+        val seasonalSet = eng.weeklySeasonalRecipes(nowMs)
+
+        val menuHeader = Table().apply {
+            background = palette.roundedCard(palette.warmSurface)
+            pad(8f)
+        }
+        val activeNames = game.state.activeMenu.mapNotNull { id ->
+            runCatching { EconomyCatalog.recipe(RecipeId.valueOf(id)) }.getOrNull()?.let { s.recipeName(it) }
+        }.joinToString(", ")
+        val headerText = if (s.isTurkish) {
+            "Bugünün Menüsü (${game.state.activeMenu.size}/${game.state.menuSlots}): $activeNames"
+        } else {
+            "Today's Menu (${game.state.activeMenu.size}/${game.state.menuSlots}): $activeNames"
+        }
+        menuHeader.add(Label(headerText, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).growX()
+        contentTable.add(menuHeader).growX().padBottom(8f).row()
+
+        EconomyCatalog.recipes.forEach { recipe ->
+            val unlocked = recipe.unlockStar <= game.state.starLevel
+            val stock = eng.recipeCount(recipe.id)
+            val isSeasonal = recipe.id in seasonalSet
+            val onMenu = game.state.activeMenu.contains(recipe.id.name)
+            val canCook = eng.canCook(recipe.id)
+
+            val card = Table().apply {
+                background = palette.roundedCard(if (unlocked) palette.milkWhite else palette.creamBg)
+                pad(10f)
+            }
+
+            val badges = buildString {
+                if (onMenu) append(" ${s.onMenuBadge}")
+                if (isSeasonal) append(" [${s.seasonalBadge}]")
+            }
+            val title = "${s.recipeName(recipe)} (x$stock) · ${recipe.sellCoins}c$badges"
+            card.add(Label(title, Label.LabelStyle(bodyFont, palette.espressoText)).apply { wrap = true }).growX().left().row()
+
+            val ingParts = mutableListOf<String>()
+            recipe.cropIngredients.forEach { (cropId, qty) ->
+                val cDef = EconomyCatalog.crop(cropId)
+                ingParts += "${s.cropName(cDef)} ${eng.cropCount(cropId)}/$qty"
+            }
+            recipe.recipeIngredients.forEach { (subId, qty) ->
+                val rDef = EconomyCatalog.recipe(subId)
+                ingParts += "${s.recipeName(rDef)} ${eng.recipeCount(subId)}/$qty"
+            }
+            val subText = if (unlocked) {
+                ingParts.joinToString(" + ")
+            } else {
+                if (s.isTurkish) "Yıldız ${recipe.unlockStar}'de açılır" else "Unlocks at Star ${recipe.unlockStar}"
+            }
+            card.add(Label(subText, Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true }).growX().left().padTop(3f).row()
+
+            if (unlocked) {
+                val btnRow = Table()
+                val cookColor = if (canCook) palette.meadowGreen else palette.warmSurface
+                btnRow.add(createButton(s.cookBtn, cookColor, smallFont) {
+                    val res = eng.cookRecipe(recipe.id)
+                    game.persistState()
+                    val msg = if (s.isTurkish) res.messageTr else res.messageEn
+                    setStatus(if (res.leveledUp) "$msg | ${s.levelUpBanner(game.state.starLevel)}" else msg)
+                    if (res.ok) {
+                        game.platform.logAnalyticsEvent("cook_recipe", mapOf("recipe" to recipe.id.name))
+                    }
+                    rebuildTabContent()
+                }).growX().height(38f).padRight(6f)
+
+                val menuBtnLabel = if (onMenu) s.removeMenuBtn else s.addMenuBtn
+                val menuBtnColor = if (onMenu) palette.tomatoCoral else palette.skyPastel
+                btnRow.add(createButton(menuBtnLabel, menuBtnColor, smallFont) {
+                    val res = eng.toggleMenuRecipe(recipe.id)
+                    game.persistState()
+                    setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                    rebuildTabContent()
+                }).growX().height(38f)
+
+                card.add(btnRow).growX().padTop(6f)
+            }
+
+            contentTable.add(card).growX().padBottom(8f).row()
+        }
+    }
+
+    // --- 3. CAFE TAB (REMEMBERING CUSTOMERS) ---
+
+    private fun buildCafeTab() {
+        val s = game.strings
+        val eng = game.engine
+        val nowMs = System.currentTimeMillis()
+        eng.spawnCustomersIfNeeded(nowMs, s.isTurkish)
+
+        // Shareable Cafe bar
+        val topBar = Table().apply {
+            background = palette.roundedCard(palette.warmSurface)
+            pad(8f)
+        }
+        val cafeSummary = if (s.isTurkish) {
+            "Masalar: ${game.state.cafeTables} · Dekor: ${game.state.decorScore} · Servis: ${game.state.totalOrdersServed}"
+        } else {
+            "Tables: ${game.state.cafeTables} · Decor: ${game.state.decorScore} · Served: ${game.state.totalOrdersServed}"
+        }
+        topBar.add(Label(cafeSummary, Label.LabelStyle(smallFont, palette.espressoText))).expandX().left()
+        topBar.add(createButton(s.shareCafeBtn, palette.strawberryPink, smallFont) {
+            val body = if (s.isTurkish) {
+                "Tarla & Kafe'mde Yıldız ${game.state.starLevel} oldum! İtibar ${game.state.reputation}/100, Dekor ${game.state.decorScore}. Müşterim beni hatırlıyor!"
+            } else {
+                "Reached Star ${game.state.starLevel} in Farm & Cafe! Reputation ${game.state.reputation}/100, Decor ${game.state.decorScore}. My customers remember me!"
+            }
+            game.platform.shareTextCard(s.appTitle, body)
+            game.platform.logAnalyticsEvent("share_card", mapOf("type" to "cafe_summary"))
+            setStatus(if (s.isTurkish) "Kafe kartı paylaşıma hazırlandı!" else "Cafe card ready to share!")
+        }).height(34f).padLeft(6f)
+        contentTable.add(topBar).growX().padBottom(8f).row()
+
+        // Active customer tables
+        game.state.cafeOrders.forEach { order ->
+            val charId = runCatching { CharacterId.valueOf(order.characterId) }.getOrNull() ?: return@forEach
+            val cardDef = CharacterCatalog.characters.firstOrNull { it.id == charId } ?: return@forEach
+            val recipeId = runCatching { RecipeId.valueOf(order.recipeId) }.getOrNull() ?: return@forEach
+            val recipeDef = EconomyCatalog.recipe(recipeId)
+            val memory = game.state.customerMemory[charId.name]
+            val stock = eng.recipeCount(recipeId)
+
+            val card = Table().apply {
+                background = palette.roundedCard(palette.milkWhite)
+                pad(12f)
+            }
+
+            val relText = if (memory != null && memory.visits > 0) {
+                if (s.isTurkish) " · İlişki Sv.${memory.relationshipLevel} (${memory.visits} ziyaret)"
+                else " · Bond Lv.${memory.relationshipLevel} (${memory.visits} visits)"
+            } else {
+                if (s.isTurkish) " · İlk Ziyaret!" else " · First Visit!"
+            }
+            val header = "${s.tableTitle(order.tableIndex)} — ${s.charName(cardDef)}$relText"
+            card.add(Label(header, Label.LabelStyle(bodyFont, palette.espressoText)).apply { wrap = true }).growX().left().row()
+
+            card.add(Label("\"${order.dialogueLine}\"", Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true })
+                .growX().left().padTop(4f).row()
+
+            val orderLine = if (s.isTurkish) {
+                "Sipariş: ${s.recipeName(recipeDef)} (Stok: $stock)"
+            } else {
+                "Order: ${s.recipeName(recipeDef)} (In Stock: $stock)"
+            }
+            card.add(Label(orderLine, Label.LabelStyle(smallFont, palette.leafDark))).left().padTop(6f).row()
+
+            // Preset warm replies (no free text!)
+            if (!order.replied) {
+                val replyTable = Table()
+                eng.presetReplies(s.isTurkish).forEachIndexed { replyIdx, (replyText, bonus) ->
+                    val btn = createButton("$replyText (+${bonus}c)", palette.creamBg, smallFont) {
+                        val res = eng.replyToCustomer(order.tableIndex, replyIdx, s.isTurkish)
+                        game.persistState()
+                        setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                        rebuildTabContent()
+                    }
+                    replyTable.add(btn).growX().height(34f).padTop(4f).row()
+                }
+                card.add(replyTable).growX().padTop(4f).row()
+            }
+
+            // Serve & Share Quote buttons
+            val actionRow = Table()
+            val serveColor = if (stock >= 1) palette.meadowGreen else palette.warmSurface
+            actionRow.add(createButton(s.serveBtn, serveColor, bodyFont) {
+                val res = eng.serveOrder(order.tableIndex, System.currentTimeMillis(), s.isTurkish)
+                game.persistState()
+                val msg = if (s.isTurkish) res.messageTr else res.messageEn
+                setStatus(if (res.leveledUp) "$msg | ${s.levelUpBanner(game.state.starLevel)}" else msg)
+                if (res.ok) {
+                    game.platform.logAnalyticsEvent("serve_customer", mapOf("character" to charId.name))
+                    if (res.leveledUp) {
+                        game.platform.logAnalyticsEvent("level_up", mapOf("star" to game.state.starLevel.toString()))
+                    }
+                }
+                rebuildTabContent()
+            }).growX().height(42f).padRight(6f)
+
+            actionRow.add(createButton(s.shareQuoteBtn, palette.skyPastel, smallFont) {
+                val body = "${s.charName(cardDef)}: \"${order.dialogueLine}\" — ${s.appTitle}"
+                game.platform.shareTextCard(s.charName(cardDef), body)
+                game.platform.logAnalyticsEvent("share_card", mapOf("type" to "character_quote"))
+                setStatus(if (s.isTurkish) "Karakter sözü paylaşıldı!" else "Character quote shared!")
+            }).width(120f).height(42f)
+
+            card.add(actionRow).growX().padTop(8f)
+            contentTable.add(card).growX().padBottom(10f).row()
+        }
+    }
+
+    // --- 4. INVEST TAB (SHARED TREASURY) ---
+
+    private fun buildInvestTab() {
+        val s = game.strings
+        val eng = game.engine
+        val upgrades = eng.availableUpgrades()
+
+        addSectionHeader(s.farmInvestmentsTitle)
+        upgrades.filter { it.category == "FARM" }.forEach { up ->
+            contentTable.add(buildUpgradeCard(up)).growX().padBottom(8f).row()
+        }
+
+        addSectionHeader(s.cafeInvestmentsTitle)
+        upgrades.filter { it.category == "CAFE" }.forEach { up ->
+            contentTable.add(buildUpgradeCard(up)).growX().padBottom(8f).row()
+        }
+
+        // Optional Rewarded Ad & Firebase Cloud Test strip
+        val servicesCard = Table().apply {
+            background = palette.roundedCard(palette.warmSurface)
+            pad(10f)
+        }
+        val row = Table()
+        row.add(createButton(s.freeGemAdBtn, palette.gemLavender, smallFont) {
+            game.platform.showRewardedAd(
+                placement = "daily_free_gem",
+                onRewardEarned = {
+                    Gdx.app.postRunnable {
+                        val res = eng.claimDailyRewardedGem(System.currentTimeMillis())
+                        game.persistState()
+                        game.platform.logAnalyticsEvent("rewarded_ad", mapOf("placement" to "daily_free_gem"))
+                        setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                        rebuildTabContent()
+                    }
+                },
+                onUnavailable = { reason ->
+                    Gdx.app.postRunnable { setStatus("AdMob: $reason") }
+                }
+            )
+        }).growX().height(40f).padRight(6f)
+
+        row.add(createButton(s.cloudSyncBtn, palette.skyPastel, smallFont) {
+            game.platform.testFirebaseConnection { ok, msg ->
+                Gdx.app.postRunnable {
+                    setStatus("Firebase (${if (ok) "OK" else "INFO"}): $msg")
+                }
+            }
+        }).growX().height(40f)
+        servicesCard.add(row).growX()
+        contentTable.add(servicesCard).growX().padTop(4f).padBottom(8f).row()
+    }
+
+    private fun addSectionHeader(title: String) {
+        contentTable.add(Label(title, Label.LabelStyle(bodyFont, palette.softBrown))).left().padTop(4f).padBottom(6f).row()
+    }
+
+    private fun buildUpgradeCard(up: com.tarlakafe.game.model.UpgradeDef): Table {
+        val s = game.strings
+        val card = Table().apply {
+            background = palette.roundedCard(palette.milkWhite)
+            pad(10f)
+        }
+        val name = if (s.isTurkish) up.nameTr else up.nameEn
+        val desc = if (s.isTurkish) up.descTr else up.descEn
+
+        val left = Table()
+        left.add(Label(name, Label.LabelStyle(bodyFont, palette.espressoText)).apply { wrap = true }).growX().left().row()
+        left.add(Label(desc, Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true }).growX().left().padTop(2f)
+
+        val btnLabel = when {
+            up.purchased -> s.ownedLabel
+            up.maxed -> s.maxedLabel
+            game.state.starLevel < up.minStar -> "★${up.minStar}"
+            else -> "${s.buyBtn} (${up.costCoins}c)"
+        }
+        val canAfford = !up.purchased && !up.maxed &&
+            game.state.starLevel >= up.minStar &&
+            game.state.coins >= up.costCoins
+        val btnColor = when {
+            up.purchased || up.maxed -> palette.creamBg
+            canAfford -> palette.meadowGreen
+            else -> palette.warmSurface
+        }
+        val buyBtn = createButton(btnLabel, btnColor, smallFont) {
+            val res = game.engine.purchaseUpgrade(up.id)
+            game.persistState()
+            setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+            rebuildTabContent()
+        }
+
+        card.add(left).growX().padRight(8f)
+        card.add(buyBtn).width(120f).height(44f)
+        return card
+    }
+
+    // --- 5. REGULARS NOTEBOOK TAB ---
+
+    private fun buildNotebookTab() {
+        val s = game.strings
+        CharacterCatalog.characters.forEach { ch ->
+            val mem = game.state.customerMemory[ch.id.name]
+            val card = Table().apply {
+                background = palette.roundedCard(palette.milkWhite)
+                pad(12f)
+            }
+            val visits = mem?.visits ?: 0
+            val bond = mem?.relationshipLevel ?: 1
+            val header = "${s.charName(ch)}  ·  Lv.$bond ($visits)"
+            card.add(Label(header, Label.LabelStyle(bodyFont, palette.espressoText))).left().row()
+            card.add(Label(s.charPersonality(ch), Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true })
+                .growX().left().padTop(3f).row()
+
+            val favNames = ch.favoriteRecipes.joinToString(", ") { s.recipeName(EconomyCatalog.recipe(it)) }
+            val favLine = if (s.isTurkish) "Favorileri: $favNames" else "Favorites: $favNames"
+            card.add(Label(favLine, Label.LabelStyle(smallFont, palette.leafDark)).apply { wrap = true })
+                .growX().left().padTop(4f).row()
+
+            val memText = mem?.oneLineMemory?.takeIf { it.isNotBlank() }
+                ?: if (s.isTurkish) "Henüz anı yok — kafede servis yap!" else "No memory yet — serve them in the cafe!"
+            card.add(Label("\"$memText\"", Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true })
+                .growX().left().padTop(4f)
+
+            contentTable.add(card).growX().padBottom(8f).row()
+        }
+    }
+
+    private fun createButton(label: String, color: Color, btnFont: BitmapFont, onClick: () -> Unit): TextButton {
         val downColor = color.cpy().mul(0.88f)
         val style = TextButton.TextButtonStyle().apply {
-            up = solidDrawable(color)
-            down = solidDrawable(downColor)
-            font = this@HomeScreen.font
-            fontColor = espressoText
+            up = palette.roundedCard(color, radius = 10, withShadow = true)
+            down = palette.roundedCard(downColor, radius = 10, withShadow = false)
+            font = btnFont
+            fontColor = palette.espressoText
         }
         return TextButton(label, style).apply {
+            labelCell.pad(4f)
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
                     onClick()
@@ -170,18 +687,21 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         }
     }
 
-    private fun solidDrawable(color: Color): TextureRegionDrawable {
-        val pixmap = Pixmap(1, 1, Pixmap.Format.RGBA8888)
-        pixmap.setColor(color)
-        pixmap.fill()
-        val texture = Texture(pixmap)
-        pixmap.dispose()
-        ownedTextures += texture
-        return TextureRegionDrawable(TextureRegion(texture))
-    }
-
     override fun render(delta: Float) {
-        ScreenUtils.clear(creamBg)
+        ScreenUtils.clear(palette.creamBg)
+
+        // Refresh Farm countdown timers once per second while on Farm tab
+        if (activeTab == Tab.FARM) {
+            timerAccum += delta
+            if (timerAccum >= 1.0f) {
+                timerAccum = 0f
+                val hasGrowing = game.state.farmPlots.any { !it.isEmpty() }
+                if (hasGrowing) {
+                    rebuildTabContent()
+                }
+            }
+        }
+
         stage.act(delta)
         stage.draw()
     }
@@ -192,9 +712,9 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
 
     override fun dispose() {
         stage.dispose()
-        font.dispose()
+        smallFont.dispose()
+        bodyFont.dispose()
         titleFont.dispose()
-        ownedTextures.forEach { it.dispose() }
-        ownedTextures.clear()
+        palette.dispose()
     }
 }

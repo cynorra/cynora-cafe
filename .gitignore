@@ -2,6 +2,7 @@
 .gradle/
 build/
 **/build/
+**/bin/
 *.apk
 *.aab
 *.ap_
