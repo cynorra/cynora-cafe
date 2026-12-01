@@ -148,9 +148,14 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         tabs.forEach { (tab, label) ->
             val bg = if (!settingsOpen && tab == activeTab) palette.wheatGold else palette.milkWhite
             val btn = createButton(label, bg, smallFont) {
+                val wasSettings = settingsOpen
                 settingsOpen = false
                 activeTab = tab
-                rebuildNavBar()
+                if (wasSettings) {
+                    buildShell()
+                } else {
+                    rebuildNavBar()
+                }
                 rebuildTabContent()
             }
             navBar.add(btn).growX().height(46f).pad(2f)
@@ -382,7 +387,8 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             val label = if (unlocked) {
                 "${s.cropName(crop)}\n${seedCost}c · ${s.formatDuration(eng.effectiveGrowDurationMs(crop.id))}"
             } else {
-                "${s.cropName(crop)}\n★${crop.unlockStar}"
+                val lockLabel = if (s.isTurkish) "Yıldız ${crop.unlockStar}" else "Star ${crop.unlockStar}"
+                "${s.cropName(crop)}\n$lockLabel"
             }
             val bg = when {
                 !unlocked -> palette.creamBg
@@ -836,7 +842,7 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         val btnLabel = when {
             up.purchased -> s.ownedLabel
             up.maxed -> s.maxedLabel
-            game.state.starLevel < up.minStar -> "★${up.minStar}"
+            game.state.starLevel < up.minStar -> if (s.isTurkish) "Yıldız ${up.minStar}" else "Star ${up.minStar}"
             else -> "${s.buyBtn} (${up.costCoins}c)"
         }
         val canAfford = !up.purchased && !up.maxed &&

@@ -23,25 +23,27 @@ class AdMobRewardedManager(private val activity: Activity) {
     }
 
     fun preload() {
-        if (isLoading || rewardedAd != null) return
-        isLoading = true
-        val request = AdRequest.Builder().build()
-        RewardedAd.load(
-            activity,
-            TEST_REWARDED_AD_UNIT_ID,
-            request,
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    rewardedAd = ad
-                    isLoading = false
-                }
+        activity.runOnUiThread {
+            if (isLoading || rewardedAd != null) return@runOnUiThread
+            isLoading = true
+            val request = AdRequest.Builder().build()
+            RewardedAd.load(
+                activity,
+                TEST_REWARDED_AD_UNIT_ID,
+                request,
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        rewardedAd = ad
+                        isLoading = false
+                    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    rewardedAd = null
-                    isLoading = false
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        rewardedAd = null
+                        isLoading = false
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     fun show(
