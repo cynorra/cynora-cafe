@@ -29,9 +29,9 @@ class TarlaKafeGame(
     var pendingOfflineSummary: OfflineSummary? = null
 
     override fun create() {
-        strings = Strings(isTurkish = platform.isTurkishLocale())
         saveManager = LocalSaveManager()
         state = saveManager.loadLocal()
+        refreshLocale()
         engine = GameEngine(state)
         aiDialogue = AiDialogueService(state)
 
@@ -40,6 +40,15 @@ class TarlaKafeGame(
         engine.spawnCustomersIfNeeded(nowMs, strings.isTurkish)
 
         setScreen(HomeScreen(this))
+    }
+
+    fun refreshLocale() {
+        val isTr = when (state.languageOverride) {
+            "tr" -> true
+            "en" -> false
+            else -> platform.isTurkishLocale()
+        }
+        strings = Strings(isTurkish = isTr)
     }
 
     fun persistState() {

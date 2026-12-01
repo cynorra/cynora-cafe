@@ -47,6 +47,32 @@ class Strings(val isTurkish: Boolean) {
     val freeGemAdBtn: String get() = if (isTurkish) "+1 Elmas (Reklam)" else "+1 Gem (Ad)"
     val cloudSyncBtn: String get() = if (isTurkish) "Bulut Test" else "Cloud Test"
 
+    val settingsBtn: String get() = if (isTurkish) "Ayarlar" else "Settings"
+    val closeBtn: String get() = if (isTurkish) "Kapat" else "Close"
+    val settingsTitle: String get() = if (isTurkish) "Ayarlar & Gizlilik" else "Settings & Privacy"
+    val soundLabel: String get() = if (isTurkish) "Ses Efektleri" else "Sound FX"
+    val musicLabel: String get() = if (isTurkish) "Kafe Müziği" else "Cafe Music"
+    val notifLabel: String get() = if (isTurkish) "İsteğe Bağlı Bildirimler" else "Optional Notifications"
+    val langLabel: String get() = if (isTurkish) "Dil (Otomatik / TR / EN)" else "Language (Auto / TR / EN)"
+    val privacyNote: String get() = if (isTurkish) {
+        "Kayıtlar önce cihazında saklanır. Bulut yedekleme ve reklam tercihleri tamamen isteğe bağlıdır."
+    } else {
+        "Saves are stored locally first. Cloud backup and rewarded ads are completely optional."
+    }
+
+    val decorModeBtn: String get() = if (isTurkish) "Dekor Modu" else "Decor Mode"
+    val decorModeTitle: String get() = if (isTurkish) "Kafe Dekor Yerleşimi (4 Alan)" else "Cafe Decor Layout (4 Spots)"
+    val emptySlotLabel: String get() = if (isTurkish) "Boş Alan" else "Empty Spot"
+    val tutorialSkipBtn: String get() = if (isTurkish) "Geç" else "Skip"
+    val tutorialGoBtn: String get() = if (isTurkish) "Git" else "Go"
+
+    fun tutorialPrompt(step: Int): String = when (step) {
+        0 -> if (isTurkish) "Adım 1/4: Tarla sekmesinde 1 ürün ek ve hasat et." else "Step 1/4: Plant & harvest 1 crop on the Farm."
+        1 -> if (isTurkish) "Adım 2/4: Mutfak sekmesinde 1 tarif pişir." else "Step 2/4: Cook 1 dish in the Kitchen."
+        2 -> if (isTurkish) "Adım 3/4: Kafede kalıcı bir müşteriye servis yap." else "Step 3/4: Serve a regular customer in the Cafe."
+        else -> if (isTurkish) "Adım 4/4: Yatırım sekmesinden ilk yükseltmeni al! (+50 Altın, +2 Elmas)" else "Step 4/4: Buy your first upgrade in Invest! (+50c, +2g)"
+    }
+
     val statusReady: String get() = if (isTurkish) "Tarlandan kafene taze başlangıç!" else "Fresh from your farm to your cafe!"
 
     fun coinsLabel(amount: Int): String = if (isTurkish) "Altın: $amount" else "Coins: $amount"

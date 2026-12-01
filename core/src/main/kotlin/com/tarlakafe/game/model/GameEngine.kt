@@ -55,9 +55,12 @@ class GameEngine(
         const val MAX_FARM_PLOTS = 8
         const val MAX_WATERING_LEVEL = 4
         const val MAX_CAFE_TABLES = 4
+        const val MAX_DECOR_SLOTS = 4
         const val XP_HARVEST = 8
         const val XP_COOK = 12
         const val XP_SERVE = 18
+        const val TUTORIAL_REWARD_COINS = 50
+        const val TUTORIAL_REWARD_GEMS = 2
         const val MIN_OFFLINE_MINUTES = 5
 
         fun xpThresholdForStar(star: Int): Int = when {
@@ -286,6 +289,7 @@ class GameEngine(
         plot.durationMs = 0L
         plot.watered = false
         val leveledUp = addXp(XP_HARVEST)
+        advanceTutorialIfAt(0)
         return ActionResult(
             ok = true,
             messageEn = "Harvested +${def.yieldPerHarvest} ${def.nameEn} (+$XP_HARVEST XP)",
@@ -331,6 +335,7 @@ class GameEngine(
         }
         state.recipesInventory[recipeId.name] = recipeCount(recipeId) + 1
         val leveledUp = addXp(XP_COOK)
+        advanceTutorialIfAt(1)
         return ActionResult(
             ok = true,
             messageEn = "Cooked ${def.nameEn}! (+$XP_COOK XP)",
@@ -522,6 +527,7 @@ class GameEngine(
         // Remove served order and level up
         state.cafeOrders.remove(order)
         val leveledUp = addXp(XP_SERVE)
+        advanceTutorialIfAt(2)
 
         // Spawn next customer so cafe stays lively
         spawnCustomersIfNeeded(nowMs + 1000L, isTurkish)
@@ -693,11 +699,54 @@ class GameEngine(
                 state.decorScore += 5
             }
         }
+        val completedTutorial = advanceTutorialIfAt(3)
         return ActionResult(
             true,
-            "Purchased ${def.nameEn}!",
-            "${def.nameTr} alındı!"
+            if (completedTutorial) "Purchased ${def.nameEn}! Tutorial complete (+${TUTORIAL_REWARD_COINS}c, +${TUTORIAL_REWARD_GEMS}g)" else "Purchased ${def.nameEn}!",
+            if (completedTutorial) "${def.nameTr} alındı! Öğretici tamamlandı (+${TUTORIAL_REWARD_COINS} altın, +${TUTORIAL_REWARD_GEMS} elmas)" else "${def.nameTr} alındı!"
         )
+    }
+
+    // --- Tutorial & Cafe Decor Placement ---
+
+    fun isTutorialActive(): Boolean = state.tutorialStep < GameState.TUTORIAL_DONE
+
+    /**
+     * Advances tutorial when the player completes the expected step.
+     * Returns true if the tutorial just finished and granted the completion bonus.
+     */
+    fun advanceTutorialIfAt(expectedStep: Int): Boolean {
+        if (state.tutorialStep != expectedStep) return false
+        state.tutorialStep += 1
+        if (state.tutorialStep >= GameState.TUTORIAL_DONE) {
+            state.coins += TUTORIAL_REWARD_COINS
+            state.gems += TUTORIAL_REWARD_GEMS
+            return true
+        }
+        return false
+    }
+
+    fun skipTutorial() {
+        state.tutorialStep = GameState.TUTORIAL_DONE
+    }
+
+    fun placeDecorInSlot(slotIndex: Int, decorId: UpgradeId?): ActionResult {
+        if (slotIndex !in 0 until MAX_DECOR_SLOTS) {
+            return ActionResult(false, "Invalid decor slot", "Geçersiz dekor alanı")
+        }
+        val key = slotIndex.toString()
+        if (decorId == null) {
+            state.decorPlacements.remove(key)
+            return ActionResult(true, "Cleared decor slot ${slotIndex + 1}", "Dekor alanı ${slotIndex + 1} temizlendi")
+        }
+        if (decorId.name !in state.unlockedDecor) {
+            return ActionResult(false, "Buy this decor in Invest first", "Önce Yatırım sekmesinden bu dekoru al")
+        }
+        // Remove from any previous slot so each decor sits in one spot
+        val prevKeys = state.decorPlacements.filterValues { it == decorId.name }.keys.toList()
+        prevKeys.forEach { state.decorPlacements.remove(it) }
+        state.decorPlacements[key] = decorId.name
+        return ActionResult(true, "Placed decor in spot ${slotIndex + 1}!", "Dekor ${slotIndex + 1}. alana yerleştirildi!")
     }
 
     // --- Offline Summary & Daily Gem Cap ---

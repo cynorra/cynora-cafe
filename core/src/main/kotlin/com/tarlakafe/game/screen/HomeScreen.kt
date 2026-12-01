@@ -22,7 +22,9 @@ import com.tarlakafe.game.model.CharacterId
 import com.tarlakafe.game.model.CropId
 import com.tarlakafe.game.model.EconomyCatalog
 import com.tarlakafe.game.model.GameEngine
+import com.tarlakafe.game.model.GameState
 import com.tarlakafe.game.model.RecipeId
+import com.tarlakafe.game.model.UpgradeId
 
 /**
  * Vertical Slice (Gate 2+) main screen with 5 playable tabs:
@@ -48,6 +50,8 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
     private var selectedSeed: CropId = CropId.WHEAT
     private var statusMessage: String = ""
     private var timerAccum: Float = 0f
+    private var settingsOpen: Boolean = false
+    private var decorModeOpen: Boolean = false
     private val aiRequestedOrders = mutableSetOf<String>()
 
     private lateinit var hudLabel: Label
@@ -76,14 +80,26 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             background = palette.roundedCard(palette.warmSurface)
             pad(10f)
         }
+        val titleRow = Table()
+        val titleCol = Table()
         val titleLabel = Label(s.appTitle, Label.LabelStyle(titleFont, palette.espressoText))
         val taglineLabel = Label(s.tagline, Label.LabelStyle(smallFont, palette.softBrown))
+        titleCol.add(titleLabel).left().row()
+        titleCol.add(taglineLabel).left().padTop(2f)
+
+        val settingsBtn = createButton(if (settingsOpen) s.closeBtn else s.settingsBtn, palette.milkWhite, smallFont) {
+            settingsOpen = !settingsOpen
+            buildShell()
+            rebuildTabContent()
+        }
+        titleRow.add(titleCol).expandX().left()
+        titleRow.add(settingsBtn).height(36f).padLeft(8f)
+
         hudLabel = Label("", Label.LabelStyle(smallFont, palette.espressoText)).apply {
             setAlignment(Align.center)
             wrap = true
         }
-        headerCard.add(titleLabel).row()
-        headerCard.add(taglineLabel).padTop(2f).row()
+        headerCard.add(titleRow).growX().row()
         headerCard.add(hudLabel).growX().padTop(6f).row()
 
         // Status feedback bar
@@ -130,8 +146,9 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             Tab.NOTEBOOK to s.tabNotebook
         )
         tabs.forEach { (tab, label) ->
-            val bg = if (tab == activeTab) palette.wheatGold else palette.milkWhite
+            val bg = if (!settingsOpen && tab == activeTab) palette.wheatGold else palette.milkWhite
             val btn = createButton(label, bg, smallFont) {
+                settingsOpen = false
                 activeTab = tab
                 rebuildNavBar()
                 rebuildTabContent()
@@ -159,10 +176,22 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
     private fun rebuildTabContent() {
         contentTable.clearChildren()
 
+        if (settingsOpen) {
+            buildSettingsView()
+            effects.steamEnabled = false
+            refreshHud()
+            return
+        }
+
         // Show Offline Summary card at top if pending
         val offline = game.pendingOfflineSummary
         if (offline != null) {
             contentTable.add(buildOfflineSummaryCard(offline)).growX().padBottom(10f).row()
+        }
+
+        // Show Onboarding Tutorial Banner while active
+        if (game.engine.isTutorialActive()) {
+            contentTable.add(buildTutorialBanner()).growX().padBottom(10f).row()
         }
 
         when (activeTab) {
@@ -176,6 +205,100 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         effects.steamOriginX = stage.viewport.worldWidth * 0.14f
         effects.steamOriginY = stage.viewport.worldHeight - 175f
         refreshHud()
+    }
+
+    private fun buildTutorialBanner(): Table {
+        val s = game.strings
+        val step = game.state.tutorialStep
+        val card = Table().apply {
+            background = palette.roundedCard(palette.skyPastel)
+            pad(10f)
+        }
+        card.add(Label(s.tutorialPrompt(step), Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true })
+            .growX().left().row()
+
+        val row = Table()
+        row.add(createButton(s.tutorialGoBtn, palette.meadowGreen, smallFont) {
+            activeTab = when (step) {
+                0 -> Tab.FARM
+                1 -> Tab.KITCHEN
+                2 -> Tab.CAFE
+                else -> Tab.INVEST
+            }
+            rebuildNavBar()
+            rebuildTabContent()
+        }).growX().height(34f).padRight(6f)
+
+        row.add(createButton(s.tutorialSkipBtn, palette.milkWhite, smallFont) {
+            game.engine.skipTutorial()
+            game.persistState()
+            rebuildTabContent()
+        }).width(90f).height(34f)
+
+        card.add(row).growX().padTop(6f)
+        return card
+    }
+
+    private fun buildSettingsView() {
+        val s = game.strings
+        val st = game.state
+
+        val card = Table().apply {
+            background = palette.roundedCard(palette.milkWhite)
+            pad(14f)
+        }
+        card.add(Label(s.settingsTitle, Label.LabelStyle(titleFont, palette.espressoText))).left().padBottom(10f).row()
+
+        fun addToggleRow(labelText: String, enabled: Boolean, onToggle: () -> Unit) {
+            val r = Table()
+            r.add(Label(labelText, Label.LabelStyle(bodyFont, palette.espressoText))).expandX().left()
+            val btnText = if (enabled) (if (s.isTurkish) "Açık" else "ON") else (if (s.isTurkish) "Kapalı" else "OFF")
+            val btnColor = if (enabled) palette.meadowGreen else palette.warmSurface
+            r.add(createButton(btnText, btnColor, smallFont) {
+                onToggle()
+                game.persistState()
+                rebuildTabContent()
+            }).width(96f).height(38f)
+            card.add(r).growX().padBottom(8f).row()
+        }
+
+        addToggleRow(s.soundLabel, st.soundEnabled) { st.soundEnabled = !st.soundEnabled }
+        addToggleRow(s.musicLabel, st.musicEnabled) { st.musicEnabled = !st.musicEnabled }
+        addToggleRow(s.notifLabel, st.notificationsEnabled) { st.notificationsEnabled = !st.notificationsEnabled }
+
+        // Language switch row (Auto / TR / EN)
+        val langRow = Table()
+        langRow.add(Label(s.langLabel, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).expandX().left()
+        val langCycle = when (st.languageOverride) {
+            "tr" -> "TR"
+            "en" -> "EN"
+            else -> "AUTO"
+        }
+        langRow.add(createButton(langCycle, palette.skyPastel, smallFont) {
+            st.languageOverride = when (st.languageOverride) {
+                "" -> "tr"
+                "tr" -> "en"
+                else -> ""
+            }
+            game.refreshLocale()
+            game.persistState()
+            buildShell()
+            rebuildTabContent()
+        }).width(96f).height(38f)
+        card.add(langRow).growX().padBottom(12f).row()
+
+        // Privacy note
+        card.add(Label(s.privacyNote, Label.LabelStyle(smallFont, palette.softBrown)).apply { wrap = true })
+            .growX().left().padTop(4f).padBottom(10f).row()
+
+        // Close button
+        card.add(createButton(s.closeBtn, palette.wheatGold, bodyFont) {
+            settingsOpen = false
+            buildShell()
+            rebuildTabContent()
+        }).growX().height(44f)
+
+        contentTable.add(card).growX().padBottom(10f).row()
     }
 
     private fun buildOfflineSummaryCard(summary: com.tarlakafe.game.model.OfflineSummary): Table {
@@ -477,18 +600,31 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             "Tables: ${game.state.cafeTables} · Decor: ${game.state.decorScore} · Served: ${game.state.totalOrdersServed}"
         }
         topBar.add(Image(icons.coffeeCupIcon())).size(34f).padRight(8f)
-        topBar.add(Label(cafeSummary, Label.LabelStyle(smallFont, palette.espressoText))).expandX().left()
+        topBar.add(Label(cafeSummary, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).expandX().left()
+        topBar.add(createButton(s.decorModeBtn, if (decorModeOpen) palette.wheatGold else palette.milkWhite, smallFont) {
+            decorModeOpen = !decorModeOpen
+            rebuildTabContent()
+        }).height(34f).padLeft(4f)
         topBar.add(createButton(s.shareCafeBtn, palette.strawberryPink, smallFont) {
             val body = if (s.isTurkish) {
-                "Tarla & Kafe'mde Yıldız ${game.state.starLevel} oldum! İtibar ${game.state.reputation}/100, Dekor ${game.state.decorScore}. Müşterim beni hatırlıyor!"
+                "Yıldız ${game.state.starLevel} kafemde ${game.state.totalOrdersServed} müşteri ağırladım! Müşterim beni hatırlıyor!"
             } else {
-                "Reached Star ${game.state.starLevel} in Farm & Cafe! Reputation ${game.state.reputation}/100, Decor ${game.state.decorScore}. My customers remember me!"
+                "Served ${game.state.totalOrdersServed} guests at my Star ${game.state.starLevel} cafe! My customers remember me!"
             }
-            game.platform.shareTextCard(s.appTitle, body)
-            game.platform.logAnalyticsEvent("share_card", mapOf("type" to "cafe_summary"))
-            setStatus(if (s.isTurkish) "Kafe kartı paylaşıma hazırlandı!" else "Cafe card ready to share!")
-        }).height(34f).padLeft(6f)
+            val badges = listOf(
+                "★ ${game.state.starLevel}",
+                "${s.repLabel(game.state.reputation)}",
+                "Decor ${game.state.decorScore}"
+            )
+            game.platform.shareImageCard(s.appTitle, s.tagline, body, badges)
+            game.platform.logAnalyticsEvent("share_card", mapOf("type" to "cafe_png"))
+            setStatus(if (s.isTurkish) "Kafe görsel kartı paylaşıma hazırlandı!" else "Cafe image card ready to share!")
+        }).height(34f).padLeft(4f)
         contentTable.add(topBar).growX().padBottom(8f).row()
+
+        if (decorModeOpen) {
+            contentTable.add(buildDecorPlacementCard()).growX().padBottom(10f).row()
+        }
 
         // Active customer tables
         game.state.cafeOrders.forEach { order ->
@@ -570,15 +706,57 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             }).growX().height(42f).padRight(6f)
 
             actionRow.add(createButton(s.shareQuoteBtn, palette.skyPastel, smallFont) {
-                val body = "${s.charName(cardDef)}: \"${order.dialogueLine}\" — ${s.appTitle}"
-                game.platform.shareTextCard(s.charName(cardDef), body)
-                game.platform.logAnalyticsEvent("share_card", mapOf("type" to "character_quote"))
-                setStatus(if (s.isTurkish) "Karakter sözü paylaşıldı!" else "Character quote shared!")
+                val badges = listOf(s.charName(cardDef), s.recipeName(recipeDef), "★ ${game.state.starLevel}")
+                game.platform.shareImageCard(
+                    title = s.charName(cardDef),
+                    subtitle = s.tagline,
+                    body = "\"${order.dialogueLine}\"",
+                    badges = badges
+                )
+                game.platform.logAnalyticsEvent("share_card", mapOf("type" to "character_quote_png"))
+                setStatus(if (s.isTurkish) "Karakter sözü kartı paylaşıldı!" else "Character quote card shared!")
             }).width(120f).height(42f)
 
             card.add(actionRow).growX().padTop(8f)
             contentTable.add(card).growX().padBottom(10f).row()
         }
+    }
+
+    private fun buildDecorPlacementCard(): Table {
+        val s = game.strings
+        val eng = game.engine
+        val ownedDecor = game.state.unlockedDecor.mapNotNull { runCatching { UpgradeId.valueOf(it) }.getOrNull() }
+        val allUpgrades = eng.availableUpgrades().associateBy { it.id }
+
+        val card = Table().apply {
+            background = palette.roundedCard(palette.warmSurface)
+            pad(10f)
+        }
+        card.add(Label(s.decorModeTitle, Label.LabelStyle(bodyFont, palette.espressoText))).left().colspan(2).padBottom(6f).row()
+
+        for (slot in 0 until GameEngine.MAX_DECOR_SLOTS) {
+            val currentName = game.state.decorPlacements[slot.toString()]
+            val currentId = currentName?.let { runCatching { UpgradeId.valueOf(it) }.getOrNull() }
+            val currentLabel = currentId?.let { id ->
+                allUpgrades[id]?.let { if (s.isTurkish) it.nameTr else it.nameEn }
+            } ?: s.emptySlotLabel
+
+            val btn = createButton("#${slot + 1}: $currentLabel", if (currentId != null) palette.meadowGreen else palette.milkWhite, smallFont) {
+                if (ownedDecor.isEmpty()) {
+                    setStatus(if (s.isTurkish) "Yatırım sekmesinden dekor satın al!" else "Buy decor in the Invest tab first!")
+                } else {
+                    val nextIdx = if (currentId == null) 0 else ownedDecor.indexOf(currentId) + 1
+                    val nextDecor = if (nextIdx < ownedDecor.size) ownedDecor[nextIdx] else null
+                    val res = eng.placeDecorInSlot(slot, nextDecor)
+                    game.persistState()
+                    setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
+                    rebuildTabContent()
+                }
+            }
+            card.add(btn).growX().height(46f).pad(3f)
+            if ((slot + 1) % 2 == 0) card.row()
+        }
+        return card
     }
 
     // --- 4. INVEST TAB (SHARED TREASURY) ---
@@ -665,8 +843,13 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             else -> palette.warmSurface
         }
         val buyBtn = createButton(btnLabel, btnColor, smallFont) {
+            val wasTutorialActive = game.engine.isTutorialActive()
             val res = game.engine.purchaseUpgrade(up.id)
             game.persistState()
+            if (wasTutorialActive && game.state.tutorialStep >= GameState.TUTORIAL_DONE) {
+                game.platform.logAnalyticsEvent("tutorial_completed")
+                effects.spawnStarBurst(stage.viewport.worldWidth * 0.5f, stage.viewport.worldHeight * 0.65f, palette.wheatGold, count = 16)
+            }
             setStatus(if (s.isTurkish) res.messageTr else res.messageEn)
             rebuildTabContent()
         }

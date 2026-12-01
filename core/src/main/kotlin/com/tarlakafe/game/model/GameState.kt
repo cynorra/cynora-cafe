@@ -21,6 +21,11 @@ data class GameState(
     var lastGemResetDay: Long = 0L,
     var dailyAiLinesUsed: Int = 0,
     var lastAiResetDay: Long = 0L,
+    var tutorialStep: Int = 0, // 0=Farm, 1=Kitchen, 2=Cafe, 3=Invest, 4=Done
+    var soundEnabled: Boolean = true,
+    var musicEnabled: Boolean = true,
+    var notificationsEnabled: Boolean = false,
+    var languageOverride: String = "", // "", "en", or "tr"
     var lastSavedEpochMs: Long = 0L,
     var cropsInventory: MutableMap<String, Int> = mutableMapOf(
         CropId.WHEAT.name to 4,
@@ -41,11 +46,13 @@ data class GameState(
     ),
     var cafeOrders: MutableList<CafeOrder> = mutableListOf(),
     var unlockedDecor: MutableList<String> = mutableListOf(),
+    var decorPlacements: MutableMap<String, String> = mutableMapOf(), // slot "0".."3" -> UpgradeId.name
     var recentSatisfactions: MutableList<Int> = mutableListOf(60, 60, 60),
     var customerMemory: MutableMap<String, CustomerMemory> = mutableMapOf()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 2
+        const val CURRENT_SCHEMA_VERSION = 3
+        const val TUTORIAL_DONE = 4
     }
 }
 

@@ -26,6 +26,15 @@ interface PlatformServices {
 
     fun shareTextCard(title: String, body: String)
 
+    fun shareImageCard(
+        title: String,
+        subtitle: String,
+        body: String,
+        badges: List<String> = emptyList()
+    ) {
+        shareTextCard(title, "$subtitle\n$body")
+    }
+
     fun remoteConfig(): RemoteConfigSnapshot = RemoteConfigSnapshot()
 
     /**
