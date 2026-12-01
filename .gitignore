@@ -23,3 +23,14 @@ android/google-services.json
 
 # libGDX extracted Android native libs (regenerated on build)
 android/libs/
+
+# Unity generated folders
+unity/Library/
+unity/Temp/
+unity/Obj/
+unity/Build/
+unity/Builds/
+unity/Logs/
+unity/UserSettings/
+unity/*.csproj
+unity/*.sln
