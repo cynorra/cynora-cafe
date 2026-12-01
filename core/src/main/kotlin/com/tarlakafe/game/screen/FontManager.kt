@@ -24,9 +24,9 @@ class FontManager {
                 try {
                     generator = FreeTypeFontGenerator(fontFile)
                     Triple(
-                        generateFont(generator, size = 18),
-                        generateFont(generator, size = 21),
-                        generateFont(generator, size = 28)
+                        generateFont(generator, size = 18, stroke = 0.55f),
+                        generateFont(generator, size = 21, stroke = 0.75f),
+                        generateFont(generator, size = 28, stroke = 1.1f)
                     )
                 } catch (_: Throwable) {
                     Triple(fallbackFont(1.15f), fallbackFont(1.3f), fallbackFont(1.75f))
@@ -42,10 +42,12 @@ class FontManager {
         titleFont = loaded.third
     }
 
-    private fun generateFont(generator: FreeTypeFontGenerator, size: Int): BitmapFont {
+    private fun generateFont(generator: FreeTypeFontGenerator, size: Int, stroke: Float = 0.5f): BitmapFont {
         val param = FreeTypeFontGenerator.FreeTypeFontParameter().apply {
             this.size = size
             color = Color.WHITE
+            borderWidth = stroke
+            borderColor = Color.WHITE
             characters = TURKISH_CHARSET
             minFilter = Texture.TextureFilter.Linear
             magFilter = Texture.TextureFilter.Linear

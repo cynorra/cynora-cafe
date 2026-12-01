@@ -53,10 +53,10 @@ class UiPalette {
 
         val patch = NinePatch(
             TextureRegion(texture),
-            radius + 1,
-            radius + 1 + shadowOffset,
-            radius + 1,
-            radius + 1 + shadowOffset
+            radius + 2,
+            radius + 2 + shadowOffset,
+            radius + 2,
+            radius + 2 + shadowOffset
         )
         return NinePatchDrawable(patch).also { cardCache[key] = it }
     }

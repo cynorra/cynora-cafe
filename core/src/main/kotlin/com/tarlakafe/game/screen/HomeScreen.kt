@@ -202,8 +202,8 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             Tab.NOTEBOOK -> buildNotebookTab()
         }
         effects.steamEnabled = (activeTab == Tab.CAFE)
-        effects.steamOriginX = stage.viewport.worldWidth * 0.14f
-        effects.steamOriginY = stage.viewport.worldHeight - 175f
+        effects.steamOriginX = 48f
+        effects.steamOriginY = stage.viewport.worldHeight - 285f
         refreshHud()
     }
 
@@ -268,7 +268,7 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
 
         // Language switch row (Auto / TR / EN)
         val langRow = Table()
-        langRow.add(Label(s.langLabel, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).expandX().left()
+        langRow.add(Label(s.langLabel, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).growX().left().padRight(8f)
         val langCycle = when (st.languageOverride) {
             "tr" -> "TR"
             "en" -> "EN"
@@ -589,23 +589,27 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
         val nowMs = System.currentTimeMillis()
         eng.spawnCustomersIfNeeded(nowMs, s.isTurkish)
 
-        // Shareable Cafe bar
+        // Shareable Cafe bar (2 clean rows so text never wraps 1-char-per-line)
         val topBar = Table().apply {
             background = palette.roundedCard(palette.warmSurface)
-            pad(8f)
+            pad(10f)
         }
         val cafeSummary = if (s.isTurkish) {
-            "Masalar: ${game.state.cafeTables} · Dekor: ${game.state.decorScore} · Servis: ${game.state.totalOrdersServed}"
+            "Masalar: ${game.state.cafeTables}  ·  Dekor: ${game.state.decorScore}  ·  Servis: ${game.state.totalOrdersServed}"
         } else {
-            "Tables: ${game.state.cafeTables} · Decor: ${game.state.decorScore} · Served: ${game.state.totalOrdersServed}"
+            "Tables: ${game.state.cafeTables}  ·  Decor: ${game.state.decorScore}  ·  Served: ${game.state.totalOrdersServed}"
         }
-        topBar.add(Image(icons.coffeeCupIcon())).size(34f).padRight(8f)
-        topBar.add(Label(cafeSummary, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).expandX().left()
-        topBar.add(createButton(s.decorModeBtn, if (decorModeOpen) palette.wheatGold else palette.milkWhite, smallFont) {
+        val summaryRow = Table()
+        summaryRow.add(Image(icons.coffeeCupIcon())).size(32f).padRight(8f)
+        summaryRow.add(Label(cafeSummary, Label.LabelStyle(smallFont, palette.espressoText)).apply { wrap = true }).growX().left()
+        topBar.add(summaryRow).growX().row()
+
+        val cafeActionRow = Table()
+        cafeActionRow.add(createButton(s.decorModeBtn, if (decorModeOpen) palette.wheatGold else palette.milkWhite, smallFont) {
             decorModeOpen = !decorModeOpen
             rebuildTabContent()
-        }).height(34f).padLeft(4f)
-        topBar.add(createButton(s.shareCafeBtn, palette.strawberryPink, smallFont) {
+        }).growX().height(36f).padRight(6f)
+        cafeActionRow.add(createButton(s.shareCafeBtn, palette.strawberryPink, smallFont) {
             val body = if (s.isTurkish) {
                 "Yıldız ${game.state.starLevel} kafemde ${game.state.totalOrdersServed} müşteri ağırladım! Müşterim beni hatırlıyor!"
             } else {
@@ -619,7 +623,8 @@ class HomeScreen(private val game: TarlaKafeGame) : ScreenAdapter() {
             game.platform.shareImageCard(s.appTitle, s.tagline, body, badges)
             game.platform.logAnalyticsEvent("share_card", mapOf("type" to "cafe_png"))
             setStatus(if (s.isTurkish) "Kafe görsel kartı paylaşıma hazırlandı!" else "Cafe image card ready to share!")
-        }).height(34f).padLeft(4f)
+        }).growX().height(36f)
+        topBar.add(cafeActionRow).growX().padTop(8f)
         contentTable.add(topBar).growX().padBottom(8f).row()
 
         if (decorModeOpen) {
