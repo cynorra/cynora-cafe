@@ -106,23 +106,29 @@ namespace TarlaKafe.Core
             state.LastSavedUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             string payload = JsonUtility.ToJson(state);
             var env = new SaveEnvelope { Checksum = ComputeCrc32(payload), Payload = payload };
-            File.WriteAllText(SavePath, JsonUtility.ToJson(env), Encoding.UTF8);
+            // Write beside the save and swap, so being killed mid-write cannot destroy progress.
+            string temp = SavePath + ".tmp";
+            File.WriteAllText(temp, JsonUtility.ToJson(env), Encoding.UTF8);
+            if (File.Exists(SavePath)) File.Replace(temp, SavePath, SavePath + ".bak");
+            else File.Move(temp, SavePath);
         }
 
-        public static GameState Load()
+        public static GameState Load() => TryRead(SavePath) ?? TryRead(SavePath + ".bak") ?? GameState.CreateDefault();
+
+        private static GameState TryRead(string path)
         {
             try
             {
-                if (!File.Exists(SavePath)) return GameState.CreateDefault();
-                string raw = File.ReadAllText(SavePath, Encoding.UTF8);
-                var env = JsonUtility.FromJson<SaveEnvelope>(raw);
-                if (env == null || string.IsNullOrEmpty(env.Payload)) return GameState.CreateDefault();
-                if (ComputeCrc32(env.Payload) != env.Checksum) return GameState.CreateDefault();
-                return JsonUtility.FromJson<GameState>(env.Payload) ?? GameState.CreateDefault();
+                if (!File.Exists(path)) return null;
+                var env = JsonUtility.FromJson<SaveEnvelope>(File.ReadAllText(path, Encoding.UTF8));
+                if (env == null || string.IsNullOrEmpty(env.Payload)) return null;
+                if (ComputeCrc32(env.Payload) != env.Checksum) return null;
+                return JsonUtility.FromJson<GameState>(env.Payload);
             }
-            catch
+            catch (Exception e)
             {
-                return GameState.CreateDefault();
+                Debug.LogWarning($"Save at {path} could not be read: {e.Message}");
+                return null;
             }
         }
 

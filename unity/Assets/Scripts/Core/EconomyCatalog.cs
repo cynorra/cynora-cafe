@@ -96,6 +96,18 @@ namespace TarlaKafe.Core
         public static CropDef GetCrop(CropId id) => Crops.Find(c => c.Id == id);
         public static RecipeDef GetRecipe(RecipeId id) => Recipes.Find(r => r.Id == id);
 
+        /// <summary>True only if the recipe and everything it is made from is unlocked.</summary>
+        public static bool IsRecipeAvailable(RecipeId id, int star)
+        {
+            var recipe = GetRecipe(id);
+            if (recipe == null || recipe.UnlockStar > star) return false;
+            foreach (var kv in recipe.CropIngredients)
+                if (GetCrop(kv.Key).UnlockStar > star) return false;
+            foreach (var kv in recipe.RecipeIngredients)
+                if (!IsRecipeAvailable(kv.Key, star)) return false;
+            return true;
+        }
+
         public static int XpThresholdForStar(int star)
         {
             if (star <= 1) return 0;

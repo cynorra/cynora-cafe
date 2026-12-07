@@ -17,9 +17,12 @@ namespace TarlaKafe.Services
 #if GOOGLE_MOBILE_ADS
             // Plug in RewardedAd.Load / ad.Show once Google Mobile Ads Unity package is imported.
             onUnavailable?.Invoke("AdMob SDK active — attach live ad loader");
-#else
+#elif UNITY_EDITOR
             Debug.Log("[AdMobBridge] Simulated rewarded ad completed in Editor.");
             onRewardEarned?.Invoke();
+#else
+            // A player build without the ad SDK must never hand out free rewards.
+            onUnavailable?.Invoke("Ad SDK not installed");
 #endif
         }
     }
