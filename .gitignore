@@ -34,3 +34,7 @@ unity/Logs/
 unity/UserSettings/
 unity/*.csproj
 unity/*.sln
+
+# Local tool state
+.serena/
+graphify-out/
