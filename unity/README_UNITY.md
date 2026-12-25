@@ -1,4 +1,4 @@
-# Tarla & Kafe — Unity projesi (3D dikey dilim)
+# Cozy Farm (Cozy Farm Game: Cafe Cooking) — Unity projesi
 
 İzometrik kameralı düşük poligonlu 3D. Dünya ve arayüz çalışırken koddan kurulur.
 
@@ -14,7 +14,7 @@
 
 ## Çalıştırma
 1. Projeyi Unity Hub ile açın (`unity` klasörü).
-2. Menüden **Tarla & Kafe → Create Main Scene**.
+2. Menüden **Cozy Farm → Create Main Scene**.
 3. **Play**.
 
 ## Oynanış

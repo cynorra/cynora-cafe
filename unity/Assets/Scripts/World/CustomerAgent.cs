@@ -17,6 +17,9 @@ namespace TarlaKafe.World
         public RecipeId Order { get; private set; }
         public string Line { get; private set; } = "";
         public bool Waiting => _seated;
+        public int ReplyBonus { get; private set; }
+        private float _seatedAt;
+        private bool _lineIsTurkish;
         public Vector3 BubbleAnchor => transform.position + Vector3.up * 2.3f;
 
         private Transform _body;
@@ -52,20 +55,38 @@ namespace TarlaKafe.World
             yield return WalkTo(seat);
             transform.rotation = Quaternion.Euler(0f, 195f, 0f); // turn to the table, slightly toward the camera
             _seated = true;
+            _seatedAt = Time.realtimeSinceStartup;
             Line = GameManager.Instance.BuildCustomerDialogue(Character, Order);
+            _lineIsTurkish = GameManager.Instance.State.IsTurkish;
         }
 
         private void Update()
         {
+            // Re-write the order line if the language is switched while the customer waits.
+            if (_seated && _lineIsTurkish != GameManager.Instance.State.IsTurkish)
+            {
+                _lineIsTurkish = !_lineIsTurkish;
+                Line = GameManager.Instance.BuildCustomerDialogue(Character, Order);
+            }
             // A little breathing while waiting at the table.
             if (_body != null) _body.localScale = new Vector3(1f, 1f + (_seated ? Mathf.Sin(Time.time * 2.4f) * 0.015f : 0f), 1f);
+        }
+
+        /// <summary>One ready-made answer per visit; it raises the tip.</summary>
+        public void Reply(int bonus)
+        {
+            if (!_seated || ReplyBonus > 0) return;
+            ReplyBonus = bonus;
+            Core.Sfx.Play(Core.Sound.Tap);
+            var manager = GameManager.Instance;
+            Line = manager.State.IsTurkish ? $"Ne tatlısın! (+{bonus} bahşiş)" : $"How sweet of you! (+{bonus} tip)";
         }
 
         public void OnTapped()
         {
             if (!_seated) return;
             var manager = GameManager.Instance;
-            if (!manager.ServeCustomer(Character, Order)) return;
+            if (!manager.ServeCustomer(Character, Order, ReplyBonus, Time.realtimeSinceStartup - _seatedAt)) return;
 
             _seated = false;
             Line = manager.State.IsTurkish ? "Teşekkürler! Harikaydı!" : "Thank you! Delicious!";

@@ -66,6 +66,18 @@ namespace TarlaKafe.Core
         public int TotalOrdersServed = 0;
         public long LastSavedUnixMs = 0;
         public bool IsTurkish = true;
+        public bool SoundOn = true;
+        /// <summary>0 harvest, 1 cook, 2 serve, 3 invest, 4 done.</summary>
+        public int TutorialStep = 0;
+        public long LastGemDay = 0;
+        public int AdGemsToday = 0;
+        public long DailyQuestDay = 0;
+        public int DailyHarvests = 0;
+        public int DailyCooks = 0;
+        public int DailyServes = 0;
+        public int DailyClaimedMask = 0;
+        public List<string> ActiveMenu = new List<string>();
+        public List<int> RecentSatisfaction = new List<int>();
 
         public List<FarmPlotData> FarmPlots = new List<FarmPlotData>();
         public List<InventoryEntry> Crops = new List<InventoryEntry>();
@@ -80,6 +92,10 @@ namespace TarlaKafe.Core
                 IsTurkish = Application.systemLanguage == SystemLanguage.Turkish
             };
             for (int i = 0; i < 4; i++) st.FarmPlots.Add(new FarmPlotData { Index = i });
+            // One ripe plot so the first lesson (harvest) can be done right away.
+            st.FarmPlots[0].IsPlanted = true;
+            st.FarmPlots[0].Crop = CropId.Wheat;
+            st.FarmPlots[0].DurationMs = 1000;
             st.Crops.Add(new InventoryEntry { Key = CropId.Wheat.ToString(), Count = 4 });
             st.Crops.Add(new InventoryEntry { Key = CropId.Tomato.ToString(), Count = 2 });
             st.Recipes.Add(new InventoryEntry { Key = RecipeId.Bread.ToString(), Count = 1 });
@@ -114,6 +130,25 @@ namespace TarlaKafe.Core
         }
 
         public static GameState Load() => TryRead(SavePath) ?? TryRead(SavePath + ".bak") ?? GameState.CreateDefault();
+
+        public static void DeleteAll()
+        {
+            DeleteIfExists(SavePath);
+            DeleteIfExists(SavePath + ".bak");
+            DeleteIfExists(SavePath + ".tmp");
+        }
+
+        private static void DeleteIfExists(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Save at {path} could not be deleted: {e.Message}");
+            }
+        }
 
         private static GameState TryRead(string path)
         {

@@ -8,6 +8,7 @@ namespace TarlaKafe.World
     /// <summary>Assembles the whole game at runtime, so the scene file itself stays empty.</summary>
     public static class GameBootstrap
     {
+        private const float PlotStep = 2.25f;
         private static readonly Vector3 CafeOrigin = new Vector3(40f, 0f, -40f);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -67,38 +68,38 @@ namespace TarlaKafe.World
         {
             Scenery.Ground(root, 46f);
 
-            int count = GameManager.Instance.State.FarmPlots.Count;
-            for (int i = 0; i < count; i++)
+            // A 3x3 field: the first four spots are open, four more are bought, the ninth holds a scarecrow.
+            int[,] cells = { { -1, 1 }, { 0, 1 }, { -1, 0 }, { 0, 0 }, { 1, 1 }, { 1, 0 }, { -1, -1 }, { 0, -1 } };
+            for (int i = 0; i < Upgrades.MaxPlots; i++)
             {
-                var pos = new Vector3((i % 2 == 0 ? -1f : 1f) * 1.15f, 0f, (i / 2) * -2.3f + 1.15f);
+                var pos = new Vector3(cells[i, 0] * PlotStep, 0f, cells[i, 1] * PlotStep);
                 ModelLibrary.Group("Plot_" + (i + 1), root, pos).AddComponent<FarmPlot>().Init(i);
             }
+            Scenery.Scarecrow(root, new Vector3(PlotStep, 0f, -PlotStep));
 
-            int rows = (count + 1) / 2;
-            float zMax = 3.0f;
-            float zMin = 1.15f - (rows - 1) * 2.3f - 1.6f;
-            BuildFence(root, -2.8f, 2.8f, zMin, zMax);
+            const float zMax = 3.6f, zMin = -3.6f;
+            BuildFence(root, -3.6f, 3.6f, zMin, zMax);
             BuildPath(root, zMin);
 
-            Scenery.Barn(root, new Vector3(4.1f, 0f, 4.3f), 18f);
-            Scenery.HayBale(root, new Vector3(2.5f, 0f, 4.5f), 20f);
-            Scenery.HayBale(root, new Vector3(1.8f, 0f, 4.2f), -35f);
-            Scenery.HayBale(root, new Vector3(-4.3f, 0f, -4.0f), 65f);
-            Scenery.HayBale(root, new Vector3(-4.7f, 0f, -3.2f), 15f);
-            Scenery.Chicken(root, new Vector3(-2.6f, 0f, -5.2f), 4);
-            Scenery.Windmill(root, new Vector3(5.6f, 0f, 1.0f));
-            Scenery.Pond(root, new Vector3(-1.2f, 0f, 5.4f));
-            Scenery.Chicken(root, new Vector3(3.7f, 0f, 2.7f), 1);
-            Scenery.Chicken(root, new Vector3(0.7f, 0f, 3.9f), 2);
-            Scenery.Chicken(root, new Vector3(-3.7f, 0f, -0.6f), 3);
+            Scenery.Barn(root, new Vector3(4.9f, 0f, 5.2f), 18f);
+            Scenery.HayBale(root, new Vector3(3.1f, 0f, 5.3f), 20f);
+            Scenery.HayBale(root, new Vector3(2.4f, 0f, 5.0f), -35f);
+            Scenery.HayBale(root, new Vector3(-5.1f, 0f, -4.6f), 65f);
+            Scenery.HayBale(root, new Vector3(-5.5f, 0f, -3.8f), 15f);
+            Scenery.Chicken(root, new Vector3(-3.0f, 0f, -5.6f), 4);
+            Scenery.Windmill(root, new Vector3(6.4f, 0f, 1.4f));
+            Scenery.Pond(root, new Vector3(-1.4f, 0f, 6.2f));
+            Scenery.Chicken(root, new Vector3(4.5f, 0f, 3.4f), 1);
+            Scenery.Chicken(root, new Vector3(1.0f, 0f, 4.6f), 2);
+            Scenery.Chicken(root, new Vector3(-4.6f, 0f, -0.6f), 3);
             Scenery.Butterfly(root, new Vector3(-2.5f, 1.2f, 1.5f), new Color(1f, 0.55f, 0.2f), 0f);
             Scenery.Butterfly(root, new Vector3(2.5f, 1.4f, -2.5f), new Color(0.45f, 0.65f, 1f), 2.4f);
 
             Vector3[] flowers =
             {
-                new Vector3(-3.5f, 0f, 2.2f), new Vector3(-3.4f, 0f, -2.4f), new Vector3(3.5f, 0f, -1.4f), new Vector3(3.4f, 0f, -4.2f),
-                new Vector3(-2.1f, 0f, -4.4f), new Vector3(2.0f, 0f, 3.6f), new Vector3(-3.7f, 0f, 3.9f), new Vector3(-1.6f, 0f, -6.4f),
-                new Vector3(4.7f, 0f, -2.7f), new Vector3(-5.0f, 0f, 0.8f), new Vector3(1.9f, 0f, -6.9f), new Vector3(6.6f, 0f, 3.1f)
+                new Vector3(-4.3f, 0f, 2.2f), new Vector3(-4.2f, 0f, -2.4f), new Vector3(4.3f, 0f, -1.4f), new Vector3(4.2f, 0f, -4.2f),
+                new Vector3(-2.1f, 0f, -4.6f), new Vector3(2.2f, 0f, 4.2f), new Vector3(-4.4f, 0f, 4.4f), new Vector3(-1.6f, 0f, -6.4f),
+                new Vector3(5.2f, 0f, -2.7f), new Vector3(-5.6f, 0f, 0.8f), new Vector3(1.9f, 0f, -6.9f), new Vector3(7.2f, 0f, 3.6f)
             };
             for (int i = 0; i < flowers.Length; i++) Scenery.Flowers(root, flowers[i], 20 + i);
 
@@ -126,12 +127,12 @@ namespace TarlaKafe.World
         private static void BuildFence(Transform root, float xMin, float xMax, float zMin, float zMax)
         {
             var wood = new Color(0.80f, 0.54f, 0.30f);
-            for (float x = xMin; x <= xMax + 0.01f; x += 1f)
+            for (float x = xMin; x <= xMax + 0.01f; x += (xMax - xMin) / 7f)
             {
                 if (Mathf.Abs(x) > 1.01f) PlaceFence(root, new Vector3(x, 0f, zMin), 0f, wood); // gap = entrance
                 PlaceFence(root, new Vector3(x, 0f, zMax), 0f, wood);
             }
-            for (float z = zMin + 1f; z < zMax - 0.01f; z += 1f)
+            for (float z = zMin + (zMax - zMin) / 7f; z < zMax - 0.01f; z += (zMax - zMin) / 7f)
             {
                 PlaceFence(root, new Vector3(xMin, 0f, z), 90f, wood);
                 PlaceFence(root, new Vector3(xMax, 0f, z), 90f, wood);
@@ -160,10 +161,10 @@ namespace TarlaKafe.World
             {
                 float x = (float)(rng.NextDouble() * 34 - 17);
                 float z = (float)(rng.NextDouble() * 34 - 17) + (zMin + zMax) * 0.5f;
-                bool inField = x > -4.2f && x < 4.2f && z > zMin - 1.2f && z < zMax + 1.4f;
-                bool landmark = (x > 0.8f && x < 7.2f && z > 2.2f && z < 7.4f)   // barn and hay
-                                || (x > 4f && x < 7.4f && z > -1f && z < 3f)            // windmill
-                                || (x > -3.6f && x < 1.4f && z > 3.4f && z < 7.4f)      // pond
+                bool inField = x > -4.9f && x < 4.9f && z > zMin - 1.2f && z < zMax + 1.4f;
+                bool landmark = (x > 1.4f && x < 8f && z > 3f && z < 8f)          // barn and hay
+                                || (x > 4.8f && x < 8.2f && z > -0.6f && z < 3.4f)      // windmill
+                                || (x > -3.8f && x < 1.2f && z > 4.2f && z < 8.2f)      // pond
                                 || (Mathf.Abs(x) < 1.4f && z < zMin);                    // path
                 if (inField || landmark) continue;
                 string name = Decor[rng.Next(Decor.Length)];

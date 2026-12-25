@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TarlaKafe.Core;
 using TarlaKafe.Services;
 using TarlaKafe.World;
@@ -12,19 +13,24 @@ namespace TarlaKafe.UI
     /// HUD built from code: resources, XP, toast, seed/recipe tray, order cards,
     /// badges above the farm plots and floating rewards. Layout is 720 units wide.
     /// </summary>
-    public class GameHudController : MonoBehaviour
+    public partial class GameHudController : MonoBehaviour
     {
+        private class Chip
+        {
+            public RectTransform Root;
+            public Image Face, Edge, AvatarFill, Dish, Ready;
+            public Text Initial;
+        }
+
         private class OrderCard
         {
             public RectTransform Root;
-            public RectTransform Avatar;
-            public Image AvatarFill;
-            public Text Initial, Name, Line;
-            public Image Dish;
-            public Image ServeFace, ServeEdge;
+            public Text Name, Line;
+            public Image ServeFace, ServeEdge, Dish;
             public Text ServeText;
+            public GameObject ServeRoot, Replies;
+            public Text[] ReplyLabels;
             public CustomerAgent Customer;
-            public GameObject ServeRoot;
         }
 
         private class PlotBadge
@@ -35,7 +41,7 @@ namespace TarlaKafe.UI
             public Text TimerText;
         }
 
-        private const float OrderTop = 108f, OrderStep = 136f, TrayBottom = 138f;
+        private const float OrderTop = 100f, ChipHeight = 92f, CardHeight = 180f, TrayBottom = 138f;
 
         private IsoCameraRig _rig;
         private CafeWorld _cafe;
@@ -52,12 +58,18 @@ namespace TarlaKafe.UI
         private Text _toastText;
         private Text _toggleLabel;
         private Image _toggleIcon;
+        private Text _shopLabel;
+        private RectTransform _share;
+        private RectTransform _quests;
+        private Image _questDot;
         private float _toastAt = -10f;
         private float _recipeScroll;
         private ScrollRect _recipes;
         private int _shownCoins = -1;
 
-        private readonly OrderCard[] _orders = new OrderCard[2];
+        private readonly Chip[] _chips = new Chip[Upgrades.MaxTables];
+        private OrderCard _order;
+        private int _selectedSeat;
         private PlotBadge[] _badges;
 
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
@@ -80,6 +92,9 @@ namespace TarlaKafe.UI
             manager.OnStarLevelUp += OnStarUp;
             manager.OnCropHarvested += OnHarvest;
             manager.OnCustomerServed += OnServed;
+            manager.OnTutorialFinished += OnTutorialFinished;
+            FarmPlot.LockedTapped = OpenShop;
+            FarmPlot.SpeedUpRequested = OpenSpeedUp;
             Refresh();
         }
 
@@ -92,6 +107,7 @@ namespace TarlaKafe.UI
             manager.OnStarLevelUp -= OnStarUp;
             manager.OnCropHarvested -= OnHarvest;
             manager.OnCustomerServed -= OnServed;
+            manager.OnTutorialFinished -= OnTutorialFinished;
         }
 
         private static bool Turkish => GameManager.Instance.State.IsTurkish;
@@ -115,10 +131,15 @@ namespace TarlaKafe.UI
             _badgeLayer = UiKit.Stretch(UiKit.Rect("Badges", transform));
             _safeArea = UiKit.Stretch(UiKit.Rect("SafeArea", transform));
             BuildTopBar();
-            for (int i = 0; i < _orders.Length; i++) _orders[i] = BuildOrderCard(i);
+            for (int i = 0; i < _chips.Length; i++) _chips[i] = BuildChip(i);
+            _order = BuildOrderCard();
+            BuildShareButton();
             _tray = UiKit.Place(UiKit.Rect("Tray", _safeArea), BottomCenter, new Vector2(0f, TrayBottom), new Vector2(704f, 220f));
             BuildBottomButtons();
+            BuildTutorial();
             BuildToast();
+            _dialogLayer = UiKit.Stretch(UiKit.Rect("Dialogs", _safeArea));
+            _toast.SetAsLastSibling(); // messages stay readable over pop-ups
             _fxLayer = UiKit.Stretch(UiKit.Rect("Effects", transform));
         }
 
@@ -140,11 +161,15 @@ namespace TarlaKafe.UI
 
         private void BuildTopBar()
         {
-            _coins = Pill("Coins", 20f, 192f, "coin");
-            _gems = Pill("Gems", 236f, 150f, "gem");
+            _coins = Pill("Coins", 20f, 166f, "coin");
+            _gems = Pill("Gems", 208f, 128f, "gem");
 
-            var level = UiKit.Place(UiKit.Rect("Level", _safeArea), TopLeft, new Vector2(414f, -24f), new Vector2(292f, 62f));
+            var level = UiKit.Place(UiKit.Rect("Level", _safeArea), TopLeft, new Vector2(364f, -24f), new Vector2(264f, 62f));
             var face = UiKit.Card(level, UiKit.Cream, UiKit.Wood, 31f);
+
+            var gear = UiKit.Place(UiKit.Rect("Settings", _safeArea), TopLeft, new Vector2(640f, -20f), new Vector2(68f, 70f));
+            var gearFace = UiKit.Button(gear, UiKit.Cream, 30f, OpenSettings);
+            UiKit.Icon(gearFace, IconFactory.Get("gear"), 46f, Center, Vector2.zero);
 
             var track = UiKit.Box(face, "Track", UiKit.Hex(0x6E4A30), 17f);
             UiKit.Stretch(track.rectTransform, 62f, 10f, 12f, 10f);
@@ -174,56 +199,110 @@ namespace TarlaKafe.UI
 
         private void BuildBottomButtons()
         {
-            var toggle = UiKit.Place(UiKit.Rect("Toggle", _safeArea), Vector2.zero, new Vector2(14f, 18f), new Vector2(468f, 104f));
+            var toggle = UiKit.Place(UiKit.Rect("Toggle", _safeArea), Vector2.zero, new Vector2(12f, 18f), new Vector2(340f, 104f));
             var face = UiKit.Button(toggle, UiKit.Honey, 34f, ToggleWorld);
-            _toggleIcon = UiKit.Icon(face, IconFactory.Get("home"), 74f, new Vector2(0f, 0.5f), new Vector2(24f, 0f));
-            _toggleLabel = UiKit.Outlined(UiKit.Label(face, "", UiKit.Big, Color.white), UiKit.Hex(0x8A4B00), 3f);
-            UiKit.Stretch(_toggleLabel.rectTransform, 96f, 0f, 20f, 0f);
+            _toggleIcon = UiKit.Icon(face, IconFactory.Get("home"), 66f, new Vector2(0f, 0.5f), new Vector2(16f, 0f));
+            _toggleLabel = UiKit.Outlined(UiKit.Label(face, "", 34, Color.white), UiKit.Hex(0x8A4B00), 3f);
+            UiKit.Stretch(_toggleLabel.rectTransform, 82f, 0f, 8f, 0f);
+            UiKit.Fit(_toggleLabel, 22);
 
-            var ad = UiKit.Place(UiKit.Rect("Reward", _safeArea), new Vector2(1f, 0f), new Vector2(-14f, 18f), new Vector2(208f, 104f));
-            var adFace = UiKit.Button(ad, UiKit.Grape, 34f, WatchAd);
-            UiKit.Icon(adFace, IconFactory.Get("play"), 40f, new Vector2(0f, 0.5f), new Vector2(24f, 0f));
-            var plus = UiKit.Outlined(UiKit.Label(adFace, "+1", UiKit.Big, Color.white), UiKit.Hex(0x4A2A82), 3f);
-            UiKit.Stretch(plus.rectTransform, 62f, 0f, 70f, 0f);
-            UiKit.Icon(adFace, IconFactory.Get("gem"), 58f, new Vector2(1f, 0.5f), new Vector2(-14f, 0f));
+            var shop = UiKit.Place(UiKit.Rect("Shop", _safeArea), Vector2.zero, new Vector2(364f, 18f), new Vector2(200f, 104f));
+            var shopFace = UiKit.Button(shop, UiKit.Leaf, 34f, OpenShop);
+            UiKit.Icon(shopFace, IconFactory.Get("up"), 50f, new Vector2(0f, 0.5f), new Vector2(14f, 0f));
+            _shopLabel = UiKit.Outlined(UiKit.Label(shopFace, "", 30, Color.white), UiKit.Hex(0x2C6318), 2.6f);
+            UiKit.Stretch(_shopLabel.rectTransform, 64f, 0f, 8f, 0f);
+            UiKit.Fit(_shopLabel, 20);
+
+            var ad = UiKit.Place(UiKit.Rect("Reward", _safeArea), new Vector2(1f, 0f), new Vector2(-12f, 18f), new Vector2(132f, 104f));
+            var adFace = UiKit.Button(ad, UiKit.Grape, 34f, WatchForGem);
+            UiKit.Icon(adFace, IconFactory.Get("play"), 30f, new Vector2(0f, 0.5f), new Vector2(18f, 0f));
+            UiKit.Icon(adFace, IconFactory.Get("gem"), 56f, new Vector2(1f, 0.5f), new Vector2(-14f, 0f));
         }
 
-        private OrderCard BuildOrderCard(int index)
+        private Chip BuildChip(int seat)
+        {
+            var chip = new Chip();
+            chip.Root = UiKit.Place(UiKit.Rect("Chip" + seat, _safeArea), TopCenter, Vector2.zero, new Vector2(166f, ChipHeight));
+            var face = UiKit.Button(chip.Root, UiKit.Cream, 26f, () => _selectedSeat = seat);
+            chip.Face = face.GetComponent<Image>();
+            chip.Edge = chip.Root.Find("Edge").GetComponent<Image>();
+
+            var avatar = UiKit.Place(UiKit.Rect("Avatar", face), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(66f, 66f));
+            var ring = UiKit.Box(avatar, "Ring", UiKit.Ink, 33f);
+            UiKit.Stretch(ring.rectTransform);
+            chip.AvatarFill = UiKit.Box(avatar, "Fill", Color.white, 29f);
+            UiKit.Stretch(chip.AvatarFill.rectTransform, 4f, 4f, 4f, 4f);
+            chip.Initial = UiKit.Outlined(UiKit.Label(avatar, "", 34, Color.white), UiKit.Ink, 2f);
+
+            chip.Dish = UiKit.Icon(face, null, 64f, new Vector2(1f, 0.5f), new Vector2(-12f, 0f));
+            chip.Ready = UiKit.Box(face, "Ready", UiKit.Leaf, 13f);
+            UiKit.Place(chip.Ready.rectTransform, new Vector2(1f, 1f), new Vector2(-4f, -2f), new Vector2(26f, 26f));
+            chip.Root.gameObject.SetActive(false);
+            return chip;
+        }
+
+        private static readonly string[] RepliesTr = { "Hemen hazır!", "Seni görmek güzel!", "Tarladan taze!" };
+        private static readonly string[] RepliesEn = { "Coming right up!", "Great to see you!", "Fresh from the farm!" };
+        private static readonly int[] ReplyBonus = { 4, 5, 4 };
+
+        private OrderCard BuildOrderCard()
         {
             var card = new OrderCard();
-            card.Root = UiKit.Place(UiKit.Rect("Order" + index, _safeArea), TopCenter,
-                new Vector2(0f, -OrderTop - index * OrderStep), new Vector2(696f, 128f));
+            card.Root = UiKit.Place(UiKit.Rect("Order", _safeArea), TopCenter,
+                new Vector2(0f, -(OrderTop + ChipHeight + 10f)), new Vector2(696f, CardHeight));
             var face = UiKit.Card(card.Root, UiKit.Cream, UiKit.Wood, 30f, 5f);
 
-            var hit = card.Root.gameObject.AddComponent<Image>();
-            hit.color = Color.clear;
-            card.Root.gameObject.AddComponent<Button>().onClick.AddListener(() => Serve(card));
-
-            card.Avatar = UiKit.Place(UiKit.Rect("Avatar", face), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(92f, 92f));
-            var ring = UiKit.Box(card.Avatar, "Ring", UiKit.Ink, 48f);
-            UiKit.Stretch(ring.rectTransform);
-            card.AvatarFill = UiKit.Box(card.Avatar, "Fill", Color.white, 43f);
-            UiKit.Stretch(card.AvatarFill.rectTransform, 5f, 5f, 5f, 5f);
-            card.Initial = UiKit.Outlined(UiKit.Label(card.Avatar, "", 52, Color.white), UiKit.Ink);
-
             card.Name = UiKit.Label(face, "", UiKit.Title, UiKit.Wood, null, TextAnchor.UpperLeft);
-            UiKit.Stretch(card.Name.rectTransform, 118f, 0f, 168f, 0f);
+            UiKit.Stretch(card.Name.rectTransform, 18f, 0f, 168f, 0f);
             card.Line = UiKit.Label(face, "", UiKit.BodySize, UiKit.Ink, UiKit.Body, TextAnchor.UpperLeft);
-            UiKit.Stretch(card.Line.rectTransform, 118f, 4f, 168f, 44f);
+            UiKit.Stretch(card.Line.rectTransform, 18f, 66f, 168f, 40f);
             UiKit.Fit(card.Line, 18);
 
-            var serve = UiKit.Place(UiKit.Rect("Serve", face), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(150f, 108f));
-            var serveFace = UiKit.Button(serve, UiKit.Leaf, 26f, () => Serve(card));
+            var replies = UiKit.Place(UiKit.Rect("Replies", face), Vector2.zero, new Vector2(12f, 6f), new Vector2(510f, 58f));
+            card.Replies = replies.gameObject;
+            card.ReplyLabels = new Text[RepliesTr.Length];
+            for (int i = 0; i < RepliesTr.Length; i++)
+            {
+                int index = i;
+                var root = UiKit.Place(UiKit.Rect("Reply" + i, replies), Vector2.zero, new Vector2(i * 172f, 0f), new Vector2(166f, 58f));
+                var button = UiKit.Button(root, UiKit.Hex(0xFFE2A0), 20f, () =>
+                {
+                    if (card.Customer != null) card.Customer.Reply(ReplyBonus[index]);
+                });
+                card.ReplyLabels[i] = UiKit.Label(button, "", 20, UiKit.Ink);
+                UiKit.Stretch(card.ReplyLabels[i].rectTransform, 6f, 0f, 6f, 0f);
+                UiKit.Fit(card.ReplyLabels[i], 14);
+            }
+
+            var serve = UiKit.Place(UiKit.Rect("Serve", face), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(150f, 152f));
+            var serveFace = UiKit.Button(serve, UiKit.Leaf, 26f, () =>
+            {
+                if (card.Customer != null) card.Customer.OnTapped();
+            });
             card.ServeRoot = serve.gameObject;
             card.ServeEdge = serve.Find("Edge").GetComponent<Image>();
             card.ServeFace = serveFace.GetComponent<Image>();
-            card.Dish = UiKit.Icon(serveFace, null, 60f, new Vector2(0.5f, 1f), new Vector2(0f, -1f));
+            card.Dish = UiKit.Icon(serveFace, null, 88f, TopCenter, new Vector2(0f, -4f));
             card.ServeText = UiKit.Outlined(UiKit.Label(serveFace, "", 26, Color.white), UiKit.Ink, 2.2f);
-            UiKit.Stretch(card.ServeText.rectTransform, 4f, 0f, 4f, 58f);
+            UiKit.Stretch(card.ServeText.rectTransform, 4f, 2f, 4f, 92f);
             UiKit.Fit(card.ServeText, 18);
 
             card.Root.gameObject.SetActive(false);
             return card;
+        }
+
+        private void BuildShareButton()
+        {
+            _share = UiKit.Place(UiKit.Rect("Share", _safeArea), new Vector2(1f, 0f), new Vector2(-14f, 450f), new Vector2(76f, 80f));
+            var face = UiKit.Button(_share, UiKit.Sky, 36f, ShareCafe);
+            UiKit.Icon(face, IconFactory.Get("share"), 48f, Center, Vector2.zero);
+
+            _quests = UiKit.Place(UiKit.Rect("Quests", _safeArea), Vector2.zero, new Vector2(14f, 450f), new Vector2(76f, 80f));
+            var qFace = UiKit.Button(_quests, UiKit.Honey, 36f, OpenQuests);
+            UiKit.Icon(qFace, IconFactory.Get("star"), 48f, Center, Vector2.zero);
+            _questDot = UiKit.Box(qFace, "Dot", UiKit.Berry, 13f);
+            UiKit.Place(_questDot.rectTransform, Vector2.one, new Vector2(-4f, -4f), new Vector2(24f, 24f));
+            _questDot.gameObject.SetActive(false);
         }
 
         // ---------- state ----------
@@ -246,7 +325,10 @@ namespace TarlaKafe.UI
 
             _toggleLabel.text = _rig.ViewingCafe ? T("Tarlaya Git", "Go to Farm") : T("Kafeye Git", "Go to Cafe");
             _toggleIcon.sprite = IconFactory.Get(_rig.ViewingCafe ? "sprout" : "home");
+            _shopLabel.text = T("Yatırım", "Upgrade");
+            if (_questDot != null) _questDot.gameObject.SetActive(GameManager.Instance.HasClaimableDailyQuest);
             RebuildTray();
+            RefreshDialog();
         }
 
         private void RebuildTray()
@@ -270,8 +352,29 @@ namespace TarlaKafe.UI
             UiKit.Outlined(UiKit.Label(ribbonFace, cafe ? T("Mutfak", "Kitchen") : T("Tohum Seç", "Pick a Seed"), UiKit.Title, UiKit.Cream),
                 UiKit.Ink, 1.8f);
 
-            if (cafe) BuildRecipes();
-            else BuildSeeds();
+            var manager = GameManager.Instance;
+            if (cafe)
+            {
+                SideButton("MenuButton", -1f, T("Menü", "Menu"), "star", OpenMenu);
+                SideButton("BookButton", 1f, T("Defter", "Book"), "book", OpenBook);
+                BuildRecipes();
+            }
+            else
+            {
+                SideButton("Storage", 1f, $"{manager.StoredItems}/{manager.State.StorageCapacity}", "box", OpenShop);
+                BuildSeeds();
+            }
+        }
+
+        private void SideButton(string name, float side, string label, string icon, System.Action onClick)
+        {
+            var root = UiKit.Place(UiKit.Rect(name, _tray), new Vector2(side < 0 ? 0f : 1f, 1f), new Vector2(-side * 8f, 30f),
+                new Vector2(170f, 60f));
+            var face = UiKit.Button(root, UiKit.Cream, 24f, onClick);
+            UiKit.Icon(face, IconFactory.Get(icon), 44f, new Vector2(0f, 0.5f), new Vector2(8f, 0f));
+            var text = UiKit.Label(face, label, 26, UiKit.Ink);
+            UiKit.Stretch(text.rectTransform, 52f, 0f, 8f, 0f);
+            UiKit.Fit(text, 18);
         }
 
         private void BuildSeeds()
@@ -398,7 +501,16 @@ namespace TarlaKafe.UI
                 }
                 Ingredients(face, recipe);
                 Badge(root, manager.GetRecipeCount(id));
+                bool seasonal = GameManager.IsSeasonal(id, GameManager.NowMs);
+                if (seasonal || manager.OnMenu(id)) Tag(root, seasonal ? T("+%20", "+20%") : T("+%10", "+10%"), seasonal ? UiKit.Berry : UiKit.Wood);
             }
+        }
+
+        private static void Tag(RectTransform root, string label, Color color)
+        {
+            var tag = UiKit.Box(root, "Tag", color, 14f);
+            UiKit.Place(tag.rectTransform, TopLeft, new Vector2(-4f, 6f), new Vector2(66f, 32f));
+            UiKit.Label(tag.transform, label, 20, Color.white);
         }
 
         private static int RequiredStar(RecipeDef recipe)
@@ -445,11 +557,6 @@ namespace TarlaKafe.UI
 
         // ---------- actions ----------
 
-        private void Serve(OrderCard card)
-        {
-            if (card.Customer != null) card.Customer.OnTapped();
-        }
-
         private void Cook(RecipeId id)
         {
             if (!GameManager.Instance.CookRecipe(id))
@@ -462,16 +569,24 @@ namespace TarlaKafe.UI
             Refresh();
         }
 
-        private void WatchAd()
+        private void WatchForGem()
         {
-            _adMob.ShowRewardedAd(
-                onRewardEarned: () =>
-                {
-                    GameManager.Instance.AddGems(1);
-                    ShowToast(T("+1 Elmas!", "+1 Gem!"));
-                },
-                onUnavailable: reason => ShowToast(T("Reklam şu an yok", "No ad available")));
+            if (GameManager.Instance.AdGemsLeft <= 0)
+            {
+                ShowToast(T("Bugünlük elmas hakkın doldu", "No more free gems today"));
+                return;
+            }
+            RewardedAd(() => GameManager.Instance.ClaimAdGem());
         }
+
+        private void RewardedAd(System.Action reward)
+        {
+            _adMob.ShowRewardedAd(reward, reason => ShowToast(T("Reklam şu an hazır değil", "No ad available right now")));
+        }
+
+        private void OnTutorialFinished() =>
+            ShowToast(T($"Öğretici bitti! +{GameManager.TutorialRewardCoins} altın, +{GameManager.TutorialRewardGems} elmas",
+                $"Tutorial done! +{GameManager.TutorialRewardCoins} coins, +{GameManager.TutorialRewardGems} gems"));
 
         private void OnStarUp(int star)
         {
@@ -553,53 +668,91 @@ namespace TarlaKafe.UI
             _toastGroup.alpha = age > 2.6f ? 0f : Mathf.Clamp01((2.6f - age) * 3f);
             _toast.localScale = Vector3.one * (1f + 0.18f * Mathf.Clamp01(1f - age / 0.16f));
 
+            if (Input.GetKeyDown(KeyCode.Escape)) Back();
+            if (_dialog == null && !_adMob.Busy && GameManager.Instance.PendingOffline != null) OpenOffline();
             UpdateOrders();
             UpdateBadges();
+            UpdateTutorial();
             Frame(area);
+        }
+
+        /// <summary>Android back: close the dialog, then leave the cafe, then leave the game.</summary>
+        private void Back()
+        {
+            if (_dialog != null) CloseDialog();
+            else if (_rig.ViewingCafe) ToggleWorld();
+            else Application.Quit();
         }
 
         private void Frame(Rect safe)
         {
             float scale = _canvas.scaleFactor;
-            // Reserve room for both cards in the cafe so the view does not jump as customers come and go.
-            float top = _rig.ViewingCafe ? OrderTop + OrderStep * _orders.Length - 10f : 96f;
-            float tray = TrayBottom + _tray.sizeDelta.y + 24f;
+            float top = _rig.ViewingCafe ? OrderTop + ChipHeight + CardHeight : 96f;
+            float tray = TrayBottom + _tray.sizeDelta.y + 36f;
             _rig.TopInset = Screen.height - safe.yMax + top * scale;
             _rig.BottomInset = safe.yMin + tray * scale;
-            _toast.anchoredPosition = new Vector2(0f, tray + 14f);
+            float above = tray + 16f;
+            _tutorial.anchoredPosition = new Vector2(0f, above);
+            _toast.anchoredPosition = new Vector2(0f, above + (_tutorial.gameObject.activeSelf ? 92f : 0f));
+            _share.anchoredPosition = new Vector2(-14f, above + (_tutorial.gameObject.activeSelf ? 92f : 0f));
+            _share.gameObject.SetActive(_rig.ViewingCafe);
+            _quests.anchoredPosition = new Vector2(14f, above + (_tutorial.gameObject.activeSelf ? 92f : 0f));
         }
 
         private void UpdateOrders()
         {
             var manager = GameManager.Instance;
-            int slot = 0;
-            for (int i = 0; i < _orders.Length; i++)
+            var seats = _cafe.Seats;
+            int tables = manager.State.CafeTables;
+            const float step = 174f;
+            if (_selectedSeat >= tables || seats[_selectedSeat] == null || seats[_selectedSeat].Line.Length == 0)
             {
-                var card = _orders[i];
-                var customer = i < _cafe.Seats.Count ? _cafe.Seats[i] : null;
-                card.Customer = customer;
+                for (int i = 0; i < tables; i++)
+                {
+                    if (seats[i] == null || seats[i].Line.Length == 0) continue;
+                    _selectedSeat = i;
+                    break;
+                }
+            }
+
+            for (int i = 0; i < _chips.Length; i++)
+            {
+                var chip = _chips[i];
+                var customer = i < tables ? seats[i] : null;
                 bool visible = _rig.ViewingCafe && customer != null && customer.Line.Length > 0;
-                card.Root.gameObject.SetActive(visible);
+                chip.Root.gameObject.SetActive(visible);
                 if (!visible) continue;
 
-                // Visible cards stack without leaving a hole for an empty seat.
-                card.Root.anchoredPosition = new Vector2(0f, -OrderTop - slot++ * OrderStep);
-
+                chip.Root.anchoredPosition = new Vector2((i - (tables - 1) / 2f) * step, -OrderTop);
                 var person = CharacterCatalog.Get(customer.Character);
-                string name = Turkish ? person.NameTr : person.NameEn;
-                card.Name.text = name;
-                card.Initial.text = name.Substring(0, 1);
-                card.AvatarFill.color = person.AccentColor;
-                card.Line.text = customer.Line;
-                card.ServeRoot.SetActive(customer.Waiting);
-                card.Dish.sprite = IconFactory.Recipe(customer.Order);
-
-                bool stocked = manager.GetRecipeCount(customer.Order) > 0;
-                var color = stocked ? UiKit.Leaf : UiKit.Hex(0xB6A48C);
-                card.ServeFace.color = color;
-                card.ServeEdge.color = UiKit.Shade(color, 0.52f);
-                card.ServeText.text = stocked ? T("Servis Et", "Serve") : T("Önce Pişir", "Cook First");
+                chip.Initial.text = (Turkish ? person.NameTr : person.NameEn).Substring(0, 1);
+                chip.AvatarFill.color = person.AccentColor;
+                chip.Dish.sprite = IconFactory.Recipe(customer.Order);
+                var color = i == _selectedSeat ? UiKit.Honey : UiKit.Cream;
+                chip.Face.color = color;
+                chip.Edge.color = UiKit.Shade(color, 0.52f);
+                chip.Ready.gameObject.SetActive(customer.Waiting && manager.GetRecipeCount(customer.Order) > 0);
             }
+
+            var selected = _selectedSeat < tables ? seats[_selectedSeat] : null;
+            _order.Customer = selected;
+            bool show = _rig.ViewingCafe && selected != null && selected.Line.Length > 0;
+            _order.Root.gameObject.SetActive(show);
+            if (!show) return;
+
+            var card = CharacterCatalog.Get(selected.Character);
+            var recipe = EconomyCatalog.GetRecipe(selected.Order);
+            _order.Name.text = $"{(Turkish ? card.NameTr : card.NameEn)}  <size=22><color=#8A6A52>{(Turkish ? recipe.NameTr : recipe.NameEn)}</color></size>";
+            _order.Line.text = selected.Line;
+            _order.Replies.SetActive(selected.Waiting && selected.ReplyBonus == 0);
+            for (int i = 0; i < _order.ReplyLabels.Length; i++) _order.ReplyLabels[i].text = Turkish ? RepliesTr[i] : RepliesEn[i];
+            _order.ServeRoot.SetActive(selected.Waiting);
+            _order.Dish.sprite = IconFactory.Recipe(selected.Order);
+            bool stocked = manager.GetRecipeCount(selected.Order) > 0;
+            var serveColor = stocked ? UiKit.Leaf : UiKit.Hex(0xB6A48C);
+            _order.ServeFace.color = serveColor;
+            _order.ServeEdge.color = UiKit.Shade(serveColor, 0.52f);
+            _order.ServeText.text = stocked ? T("Servis Et", "Serve") : T("Önce Pişir", "Cook First");
         }
 
         private void UpdateBadges()

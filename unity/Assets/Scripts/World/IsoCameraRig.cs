@@ -34,9 +34,9 @@ namespace TarlaKafe.World
         private void LateUpdate()
         {
             // What has to fit, in world units on screen, and where its middle sits above the focus point.
-            float width = ViewingCafe ? 11.8f : 8.5f;
-            float height = ViewingCafe ? 8.2f : 8.5f;
-            float centre = ViewingCafe ? 0.6f : 1.55f;
+            float width = ViewingCafe ? 11.8f : 10.4f;
+            float height = ViewingCafe ? 8.2f : 9.2f;
+            float centre = ViewingCafe ? 0.6f : 1.4f;
 
             float band = Mathf.Max(Screen.height * 0.3f, Screen.height - TopInset - BottomInset);
             float size = Mathf.Max(width / (2f * _camera.aspect), height * Screen.height / (2f * band));

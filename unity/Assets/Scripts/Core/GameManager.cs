@@ -1,24 +1,41 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TarlaKafe.Core
 {
-    /// <summary>
-    /// Central game state controller for Tarla & Kafe (Unity 2D).
-    /// Drives Farm planting/watering/harvesting, Kitchen crafting, Cafe customer memory, and Investments.
-    /// </summary>
+    public struct OfflineEarnings
+    {
+        public int Minutes;
+        public int Customers;
+        public int Coins;
+        public CharacterId Visitor;
+    }
+
+    /// <summary>All game rules: farm, kitchen, cafe, upgrades, gems, offline income and the tutorial.</summary>
     public class GameManager : MonoBehaviour
     {
+        public const int XpHarvest = 8, XpCook = 12, XpServe = 18;
+        public const int TutorialSteps = 4, TutorialRewardCoins = 50, TutorialRewardGems = 2;
+        public const int MinOfflineMinutes = 5;
+        /// <summary>One passive customer per table in this many minutes; slower than playing on purpose.</summary>
+        public const int OfflineMinutesPerCustomer = 60;
+
         public static GameManager Instance { get; private set; }
 
         public GameState State { get; private set; }
         public CropId SelectedSeed { get; set; } = CropId.Wheat;
+        public OfflineEarnings? PendingOffline { get; private set; }
 
         public event Action OnStateChanged;
         public event Action<int, CropId> OnCropHarvested;
         public event Action<CharacterId, int, int> OnCustomerServed;
         public event Action<int> OnStarLevelUp;
         public event Action<string> OnStatusMessage;
+        public event Action OnTutorialFinished;
+        public event Action OnProgressReset;
+
+        private long _pausedAt;
 
         private void Awake()
         {
@@ -30,11 +47,40 @@ namespace TarlaKafe.Core
             Instance = this;
             DontDestroyOnLoad(gameObject);
             State = LocalSaveManager.Load();
+            EnsureDefaults();
+            CollectOffline(State.LastSavedUnixMs);
+        }
+
+        private void EnsureDefaults()
+        {
+            while (State.FarmPlots.Count < Upgrades.StartPlots)
+                State.FarmPlots.Add(new FarmPlotData { Index = State.FarmPlots.Count });
+            State.StorageCapacity = Mathf.Max(State.StorageCapacity, Upgrades.StartStorage);
+            State.WateringLevel = Mathf.Max(State.WateringLevel, 1);
+            State.CafeTables = Mathf.Clamp(State.CafeTables, Upgrades.StartTables, Upgrades.MaxTables);
+            State.StarLevel = Mathf.Max(State.StarLevel, 1);
+            State.MenuSlots = State.StarLevel >= 3 ? 3 : 2;
+            if (State.ActiveMenu.Count == 0)
+            {
+                State.ActiveMenu.Add(RecipeId.Bread.ToString());
+                State.ActiveMenu.Add(RecipeId.GrilledSandwich.ToString());
+            }
+            EnsureDailyQuests();
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && State != null) LocalSaveManager.Save(State);
+            if (State == null) return;
+            if (paused)
+            {
+                _pausedAt = NowMs;
+                LocalSaveManager.Save(State);
+            }
+            else if (_pausedAt > 0)
+            {
+                CollectOffline(_pausedAt);
+                OnStateChanged?.Invoke();
+            }
         }
 
         private void OnApplicationQuit()
@@ -44,39 +90,38 @@ namespace TarlaKafe.Core
 
         public static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-        public int GetCropCount(CropId id)
+        public string Text(string tr, string en) => State.IsTurkish ? tr : en;
+
+        // ---------- inventory ----------
+
+        public int GetCropCount(CropId id) => Count(State.Crops, id.ToString());
+        public int GetRecipeCount(RecipeId id) => Count(State.Recipes, id.ToString());
+
+        private static int Count(List<InventoryEntry> list, string key)
         {
-            var e = State.Crops.Find(x => x.Key == id.ToString());
+            var e = list.Find(x => x.Key == key);
             return e != null ? e.Count : 0;
         }
 
-        public int GetRecipeCount(RecipeId id)
+        private static void Add(List<InventoryEntry> list, string key, int delta)
         {
-            var e = State.Recipes.Find(x => x.Key == id.ToString());
-            return e != null ? e.Count : 0;
-        }
-
-        private void AddCrop(CropId id, int delta)
-        {
-            var e = State.Crops.Find(x => x.Key == id.ToString());
-            if (e == null)
-            {
-                e = new InventoryEntry { Key = id.ToString(), Count = 0 };
-                State.Crops.Add(e);
-            }
+            var e = list.Find(x => x.Key == key);
+            if (e == null) list.Add(e = new InventoryEntry { Key = key });
             e.Count = Mathf.Max(0, e.Count + delta);
         }
 
-        private void AddRecipe(RecipeId id, int delta)
+        public int StoredItems
         {
-            var e = State.Recipes.Find(x => x.Key == id.ToString());
-            if (e == null)
+            get
             {
-                e = new InventoryEntry { Key = id.ToString(), Count = 0 };
-                State.Recipes.Add(e);
+                int total = 0;
+                foreach (var e in State.Crops) total += e.Count;
+                foreach (var e in State.Recipes) total += e.Count;
+                return total;
             }
-            e.Count = Mathf.Max(0, e.Count + delta);
         }
+
+        // ---------- farm ----------
 
         public bool PlantPlot(int plotIndex, CropId cropId)
         {
@@ -87,24 +132,25 @@ namespace TarlaKafe.Core
             var def = EconomyCatalog.GetCrop(cropId);
             if (def.UnlockStar > State.StarLevel)
             {
-                EmitStatus(State.IsTurkish ? $"{def.NameTr} Yıldız {def.UnlockStar}'de açılır" : $"{def.NameEn} unlocks at Star {def.UnlockStar}");
+                Say($"{def.NameTr} Yıldız {def.UnlockStar} ile açılır", $"{def.NameEn} unlocks at Star {def.UnlockStar}");
                 return false;
             }
             if (State.Coins < def.SeedCostCoins)
             {
-                EmitStatus(State.IsTurkish ? $"{def.SeedCostCoins} altın gerekli" : $"Need {def.SeedCostCoins} coins");
+                Say($"{def.SeedCostCoins} altın gerekli", $"Need {def.SeedCostCoins} coins");
                 return false;
             }
 
             State.Coins -= def.SeedCostCoins;
-            float speedFactor = Mathf.Max(0.55f, 1f - (State.WateringLevel - 1) * 0.12f);
+            float speed = Mathf.Max(0.55f, 1f - (State.WateringLevel - 1) * 0.12f);
             plot.IsPlanted = true;
             plot.Crop = cropId;
             plot.PlantedAtUnixMs = NowMs;
-            plot.DurationMs = (long)(def.DurationSeconds * 1000L * speedFactor);
+            plot.DurationMs = (long)(def.DurationSeconds * 1000L * speed);
             plot.Watered = false;
 
-            EmitStatus(State.IsTurkish ? $"{def.NameTr} ekildi!" : $"Planted {def.NameEn}!");
+            Sfx.Play(Sound.Plant);
+            Say($"{def.NameTr} ekildi!", $"Planted {def.NameEn}!");
             SaveAndNotify();
             return true;
         }
@@ -115,10 +161,32 @@ namespace TarlaKafe.Core
             var plot = State.FarmPlots[plotIndex];
             if (!plot.IsPlanted || plot.Watered || plot.IsReady(NowMs)) return false;
 
-            long rem = plot.RemainingMs(NowMs);
-            plot.DurationMs = Math.Max(1000L, plot.DurationMs - (long)(rem * 0.25));
+            plot.DurationMs = Math.Max(1000L, plot.DurationMs - (long)(plot.RemainingMs(NowMs) * 0.25));
             plot.Watered = true;
-            EmitStatus(State.IsTurkish ? "Sulandı! Büyüme %25 hızlandı" : "Watered! 25% faster growth");
+            Sfx.Play(Sound.Water);
+            Say("Sulandı! Büyüme %25 hızlandı", "Watered! 25% faster growth");
+            SaveAndNotify();
+            return true;
+        }
+
+        /// <summary>Ripens a growing plot at once, paid with one gem or earned with a rewarded ad.</summary>
+        public bool FinishPlot(int plotIndex, bool payWithGem)
+        {
+            if (plotIndex < 0 || plotIndex >= State.FarmPlots.Count) return false;
+            var plot = State.FarmPlots[plotIndex];
+            if (!plot.IsPlanted || plot.IsReady(NowMs)) return false;
+            if (payWithGem)
+            {
+                if (State.Gems < 1)
+                {
+                    Say("Yeterli elmas yok", "Not enough gems");
+                    return false;
+                }
+                State.Gems -= 1;
+            }
+            plot.PlantedAtUnixMs = NowMs - plot.DurationMs;
+            Sfx.Play(Sound.Level);
+            Say("Ürün hasada hazır!", "Ready to harvest!");
             SaveAndNotify();
             return true;
         }
@@ -130,67 +198,142 @@ namespace TarlaKafe.Core
             if (!plot.IsReady(NowMs)) return false;
 
             var def = EconomyCatalog.GetCrop(plot.Crop);
-            AddCrop(plot.Crop, def.YieldPerHarvest);
+            if (StoredItems + def.YieldPerHarvest > State.StorageCapacity)
+            {
+                Say($"Depo dolu ({StoredItems}/{State.StorageCapacity}). Pişir ya da depoyu büyüt",
+                    $"Storage full ({StoredItems}/{State.StorageCapacity}). Cook or upgrade");
+                return false;
+            }
+            Add(State.Crops, plot.Crop.ToString(), def.YieldPerHarvest);
             plot.IsPlanted = false;
             plot.Watered = false;
 
-            AddXp(8);
+            EnsureDailyQuests();
+            State.DailyHarvests += 1;
+            Sfx.Play(Sound.Harvest);
+            AddXp(XpHarvest);
             OnCropHarvested?.Invoke(plotIndex, def.Id);
-            EmitStatus(State.IsTurkish ? $"+{def.YieldPerHarvest} {def.NameTr} hasat edildi!" : $"Harvested +{def.YieldPerHarvest} {def.NameEn}!");
+            Say($"+{def.YieldPerHarvest} {def.NameTr} hasat edildi!", $"Harvested +{def.YieldPerHarvest} {def.NameEn}!");
+            AdvanceTutorial(0);
             SaveAndNotify();
             return true;
         }
 
+        // ---------- kitchen ----------
+
         public bool CookRecipe(RecipeId recipeId)
         {
             var def = EconomyCatalog.GetRecipe(recipeId);
-            if (def.UnlockStar > State.StarLevel) return false;
+            if (!EconomyCatalog.IsRecipeAvailable(recipeId, State.StarLevel)) return false;
 
             foreach (var kv in def.CropIngredients)
                 if (GetCropCount(kv.Key) < kv.Value) return false;
             foreach (var kv in def.RecipeIngredients)
                 if (GetRecipeCount(kv.Key) < kv.Value) return false;
 
-            foreach (var kv in def.CropIngredients) AddCrop(kv.Key, -kv.Value);
-            foreach (var kv in def.RecipeIngredients) AddRecipe(kv.Key, -kv.Value);
-            AddRecipe(recipeId, 1);
-            AddXp(12);
+            foreach (var kv in def.CropIngredients) Add(State.Crops, kv.Key.ToString(), -kv.Value);
+            foreach (var kv in def.RecipeIngredients) Add(State.Recipes, kv.Key.ToString(), -kv.Value);
+            Add(State.Recipes, recipeId.ToString(), 1);
 
-            EmitStatus(State.IsTurkish ? $"{def.NameTr} pişirildi!" : $"Cooked {def.NameEn}!");
+            EnsureDailyQuests();
+            State.DailyCooks += 1;
+            Sfx.Play(Sound.Cook);
+            AddXp(XpCook);
+            Say($"{def.NameTr} pişirildi!", $"Cooked {def.NameEn}!");
+            AdvanceTutorial(1);
             SaveAndNotify();
             return true;
         }
 
-        public bool ServeCustomer(CharacterId charId, RecipeId recipeId, int bonusTip = 4)
+        // ---------- menu and season ----------
+
+        public static bool IsSeasonal(RecipeId id, long nowMs)
         {
+            var recipes = EconomyCatalog.Recipes;
+            int week = (int)(nowMs / (7L * 24 * 60 * 60 * 1000) % recipes.Count);
+            return recipes[week].Id == id || recipes[(week + 3) % recipes.Count].Id == id;
+        }
+
+        public bool OnMenu(RecipeId id) => State.ActiveMenu.Contains(id.ToString());
+
+        public void ToggleMenu(RecipeId id)
+        {
+            string key = id.ToString();
+            if (State.ActiveMenu.Contains(key))
+            {
+                if (State.ActiveMenu.Count <= 1)
+                {
+                    Say("Menüde en az 1 tarif olmalı", "Keep at least 1 dish on the menu");
+                    return;
+                }
+                State.ActiveMenu.Remove(key);
+            }
+            else
+            {
+                if (State.ActiveMenu.Count >= State.MenuSlots)
+                {
+                    Say($"Menü dolu ({State.MenuSlots} yer)", $"Menu full ({State.MenuSlots} slots)");
+                    return;
+                }
+                State.ActiveMenu.Add(key);
+            }
+            Sfx.Play(Sound.Tap);
+            SaveAndNotify();
+        }
+
+        // ---------- cafe ----------
+
+        public int TipFor(float waitedSeconds, int replyBonus)
+        {
+            // Waiting never drives a customer away, it only lowers the tip.
+            float patience = Mathf.Clamp(1f - waitedSeconds / 60f / 15f * 0.4f, 0.4f, 1f);
+            float tip = (State.Reputation / 20f + State.DecorScore * 0.5f) * patience;
+            return Mathf.Max(1, (int)tip + replyBonus);
+        }
+
+        public bool ServeCustomer(CharacterId charId, RecipeId recipeId, int replyBonus, float waitedSeconds)
+        {
+            var def = EconomyCatalog.GetRecipe(recipeId);
             if (GetRecipeCount(recipeId) < 1)
             {
-                var r = EconomyCatalog.GetRecipe(recipeId);
-                EmitStatus(State.IsTurkish ? $"Önce {r.NameTr} pişir!" : $"Cook {r.NameEn} first!");
+                Say($"Önce {def.NameTr} pişir!", $"Cook {def.NameEn} first!");
                 return false;
             }
+            Add(State.Recipes, recipeId.ToString(), -1);
 
-            AddRecipe(recipeId, -1);
-            var def = EconomyCatalog.GetRecipe(recipeId);
-            int tip = Mathf.Max(2, (State.Reputation / 20) + (State.DecorScore / 2) + bonusTip);
-            int total = def.SellCoins + tip;
+            float price = def.SellCoins;
+            if (IsSeasonal(recipeId, NowMs)) price *= EconomyCatalog.SeasonalBonusMultiplier;
+            if (OnMenu(recipeId)) price *= 1.10f;
+            int tip = TipFor(waitedSeconds, replyBonus);
+            bool favorite = CharacterCatalog.Get(charId).FavoriteRecipes.Contains(recipeId);
+            if (favorite) tip = Mathf.Max(tip + 1, Mathf.RoundToInt(tip * 1.5f));
+            int total = (int)price + tip;
 
             State.Coins += total;
             State.TotalOrdersServed += 1;
-            State.Reputation = Mathf.Clamp(State.Reputation + 2, 0, 100);
+            EnsureDailyQuests();
+            State.DailyServes += 1;
+
+            int satisfaction = Mathf.Clamp(72 + (replyBonus > 0 ? 12 : 0) + (favorite ? 6 : 0) + State.DecorScore * 2 - (int)(waitedSeconds / 60f) * 2, 40, 100);
+            State.RecentSatisfaction.Add(satisfaction);
+            while (State.RecentSatisfaction.Count > 20) State.RecentSatisfaction.RemoveAt(0);
+            int sum = 0;
+            foreach (int value in State.RecentSatisfaction) sum += value;
+            State.Reputation = sum / State.RecentSatisfaction.Count;
 
             var mem = GetOrCreateMemory(charId);
             mem.Visits += 1;
-            mem.RelationshipLevel = 1 + (mem.Visits / 3);
+            mem.RelationshipLevel = 1 + mem.Visits / 3;
             mem.LastOrders.Add(recipeId.ToString());
             if (mem.LastOrders.Count > 3) mem.LastOrders.RemoveAt(0);
-            mem.OneLineMemory = State.IsTurkish
-                ? $"{mem.Visits}. ziyaretinde {def.NameTr} çok beğendi."
-                : $"Loved the {def.NameEn} on visit #{mem.Visits}.";
+            mem.OneLineMemory = Text($"{mem.Visits}. ziyaretinde {def.NameTr} çok beğendi.", $"Loved the {def.NameEn} on visit #{mem.Visits}.");
 
-            AddXp(18);
+            Sfx.Play(Sound.Coin);
+            AddXp(XpServe);
             OnCustomerServed?.Invoke(charId, total, tip);
-            EmitStatus(State.IsTurkish ? $"+{total} altın (+{tip} bahşiş)!" : $"+{total} coins (+{tip} tip)!");
+            Say(favorite ? $"+{total} altın (+{tip} bahşiş, Favori!)" : $"+{total} altın (+{tip} bahşiş)!",
+                favorite ? $"+{total} coins (+{tip} tip, Favorite!)" : $"+{total} coins (+{tip} tip)!");
+            AdvanceTutorial(2);
             SaveAndNotify();
             return true;
         }
@@ -210,30 +353,237 @@ namespace TarlaKafe.Core
         {
             var card = CharacterCatalog.Get(id);
             var mem = GetOrCreateMemory(id);
-            var rDef = EconomyCatalog.GetRecipe(orderRecipe);
-            string rName = State.IsTurkish ? rDef.NameTr : rDef.NameEn;
+            var recipe = EconomyCatalog.GetRecipe(orderRecipe);
+            string name = Text(recipe.NameTr, recipe.NameEn);
 
-            if (mem.Visits > 0 && mem.LastOrders.Count > 0)
+            if (mem.Visits > 0 && mem.LastOrders.Count > 0 &&
+                Enum.TryParse(mem.LastOrders[mem.LastOrders.Count - 1], out RecipeId lastId))
             {
-                string lastKey = mem.LastOrders[mem.LastOrders.Count - 1];
-                if (Enum.TryParse(lastKey, out RecipeId lastId))
+                var last = EconomyCatalog.GetRecipe(lastId);
+                // Alternate between remembering the last visit and the character's own lines.
+                if (mem.Visits % 2 == 1)
                 {
-                    var lastDef = EconomyCatalog.GetRecipe(lastId);
-                    string lastName = State.IsTurkish ? lastDef.NameTr : lastDef.NameEn;
-                    return State.IsTurkish
-                        ? $"Geçen seferki {lastName} harikaydı! Bugün bir {rName} alayım."
-                        : $"That {lastName} last time was great! Could I get a {rName} today?";
+                    return Text($"Geçen seferki {last.NameTr} harikaydı! Bugün bir {name} alayım.",
+                        $"That {last.NameEn} last time was great! Could I get a {name} today?");
                 }
             }
 
             var templates = State.IsTurkish ? card.TemplatesTr : card.TemplatesEn;
-            return templates[mem.Visits % templates.Length].Replace("{recipe}", rName);
+            return templates[mem.Visits % templates.Length].Replace("{recipe}", name);
         }
 
-        public void AddGems(int amount)
+        // ---------- upgrades ----------
+
+        public bool Purchase(UpgradeId id)
         {
-            State.Gems += amount;
+            var def = Upgrades.All(State).Find(u => u.Id == id);
+            if (def == null || def.Maxed) return false;
+            if (State.StarLevel < def.MinStar)
+            {
+                Say($"Yıldız {def.MinStar} gerekli", $"Requires Star {def.MinStar}");
+                return false;
+            }
+            if (State.Coins < def.Cost)
+            {
+                Say($"{def.Cost} altın gerekli", $"Need {def.Cost} coins");
+                return false;
+            }
+            State.Coins -= def.Cost;
+            switch (id)
+            {
+                case UpgradeId.FarmPlot: State.FarmPlots.Add(new FarmPlotData { Index = State.FarmPlots.Count }); break;
+                case UpgradeId.WateringCan: State.WateringLevel += 1; break;
+                case UpgradeId.StorageExpansion: State.StorageCapacity += Upgrades.StorageStep; break;
+                case UpgradeId.CafeTable: State.CafeTables += 1; break;
+                default:
+                    State.UnlockedDecor.Add(id.ToString());
+                    State.DecorScore += Upgrades.DecorPoints(id);
+                    break;
+            }
+            Sfx.Play(Sound.Level);
+            Say($"{def.NameTr} alındı!", $"Bought {def.NameEn}!");
+            AdvanceTutorial(3);
             SaveAndNotify();
+            return true;
+        }
+
+        // ---------- gems ----------
+
+        public int AdGemsLeft
+        {
+            get
+            {
+                long today = NowMs / (24L * 60 * 60 * 1000);
+                return State.LastGemDay == today
+                    ? Mathf.Max(0, EconomyCatalog.MaxDailyFreeGems - State.AdGemsToday)
+                    : EconomyCatalog.MaxDailyFreeGems;
+            }
+        }
+
+        public bool ClaimAdGem()
+        {
+            if (AdGemsLeft <= 0) return false;
+            long today = NowMs / (24L * 60 * 60 * 1000);
+            if (State.LastGemDay != today)
+            {
+                State.LastGemDay = today;
+                State.AdGemsToday = 0;
+            }
+            State.AdGemsToday += 1;
+            State.Gems += 1;
+            Sfx.Play(Sound.Coin);
+            Say($"+1 Elmas! Bugün kalan: {AdGemsLeft}", $"+1 Gem! Left today: {AdGemsLeft}");
+            SaveAndNotify();
+            return true;
+        }
+
+        public struct DailyQuestInfo
+        {
+            public int Index;
+            public string TitleTr, TitleEn;
+            public int Progress, Target;
+            public int RewardCoins, RewardGems;
+            public bool Claimed;
+            public bool Ready => !Claimed && Progress >= Target;
+        }
+
+        private void EnsureDailyQuests()
+        {
+            long today = NowMs / (24L * 60 * 60 * 1000);
+            if (State.DailyQuestDay == today) return;
+            State.DailyQuestDay = today;
+            State.DailyHarvests = 0;
+            State.DailyCooks = 0;
+            State.DailyServes = 0;
+            State.DailyClaimedMask = 0;
+        }
+
+        public List<DailyQuestInfo> GetDailyQuests()
+        {
+            EnsureDailyQuests();
+            return new List<DailyQuestInfo>
+            {
+                new DailyQuestInfo
+                {
+                    Index = 0, TitleTr = "Tarladan hasat et", TitleEn = "Harvest crops",
+                    Progress = State.DailyHarvests, Target = 6, RewardCoins = 45, RewardGems = 1,
+                    Claimed = (State.DailyClaimedMask & 1) != 0
+                },
+                new DailyQuestInfo
+                {
+                    Index = 1, TitleTr = "Mutfakta pişir", TitleEn = "Cook dishes",
+                    Progress = State.DailyCooks, Target = 4, RewardCoins = 55, RewardGems = 1,
+                    Claimed = (State.DailyClaimedMask & 2) != 0
+                },
+                new DailyQuestInfo
+                {
+                    Index = 2, TitleTr = "Müşteri servis et", TitleEn = "Serve customers",
+                    Progress = State.DailyServes, Target = 5, RewardCoins = 75, RewardGems = 2,
+                    Claimed = (State.DailyClaimedMask & 4) != 0
+                }
+            };
+        }
+
+        public bool HasClaimableDailyQuest
+        {
+            get
+            {
+                foreach (var q in GetDailyQuests())
+                    if (q.Ready) return true;
+                return false;
+            }
+        }
+
+        public bool ClaimDailyQuest(int index)
+        {
+            var quests = GetDailyQuests();
+            if (index < 0 || index >= quests.Count) return false;
+            var q = quests[index];
+            if (!q.Ready) return false;
+            State.DailyClaimedMask |= 1 << index;
+            State.Coins += q.RewardCoins;
+            State.Gems += q.RewardGems;
+            Sfx.Play(Sound.Level);
+            Say($"+{q.RewardCoins} altın, +{q.RewardGems} elmas!", $"+{q.RewardCoins} coins, +{q.RewardGems} gems!");
+            SaveAndNotify();
+            return true;
+        }
+
+        // ---------- offline income ----------
+
+        private void CollectOffline(long since)
+        {
+            if (since <= 0) return;
+            int minutes = (int)Math.Min((NowMs - since) / 60000L, EconomyCatalog.MaxOfflineHours * 60);
+            if (minutes < MinOfflineMinutes || State.TotalOrdersServed == 0) return;
+
+            int customers = Mathf.Max(1, minutes / OfflineMinutesPerCustomer) * State.CafeTables;
+            int each = 12 + State.StarLevel * 4 + State.Reputation / 15 + State.DecorScore;
+            var visitors = CharacterCatalog.Characters;
+            PendingOffline = new OfflineEarnings
+            {
+                Minutes = minutes,
+                Customers = customers,
+                Coins = customers * each,
+                Visitor = visitors[(minutes + State.TotalOrdersServed) % visitors.Count].Id
+            };
+        }
+
+        public void ClaimOffline(bool doubled)
+        {
+            if (PendingOffline == null) return;
+            State.Coins += PendingOffline.Value.Coins * (doubled ? 2 : 1);
+            PendingOffline = null;
+            Sfx.Play(Sound.Coin);
+            SaveAndNotify();
+        }
+
+        // ---------- tutorial, settings ----------
+
+        private void AdvanceTutorial(int expected)
+        {
+            if (State.TutorialStep != expected) return;
+            State.TutorialStep += 1;
+            if (State.TutorialStep < TutorialSteps) return;
+            State.Coins += TutorialRewardCoins;
+            State.Gems += TutorialRewardGems;
+            OnTutorialFinished?.Invoke();
+        }
+
+        public void SkipTutorial()
+        {
+            State.TutorialStep = TutorialSteps;
+            SaveAndNotify();
+        }
+
+        public void SetLanguage(bool turkish)
+        {
+            State.IsTurkish = turkish;
+            SaveAndNotify();
+        }
+
+        public void SetSound(bool on)
+        {
+            State.SoundOn = on;
+            SaveAndNotify();
+        }
+
+        /// <summary>Deletes all local save data and starts a fresh game, keeping language and sound preferences.</summary>
+        public void ResetProgress()
+        {
+            bool turkish = State.IsTurkish;
+            bool soundOn = State.SoundOn;
+            LocalSaveManager.DeleteAll();
+            PendingOffline = null;
+            _pausedAt = 0;
+            SelectedSeed = CropId.Wheat;
+            State = GameState.CreateDefault();
+            State.IsTurkish = turkish;
+            State.SoundOn = soundOn;
+            EnsureDefaults();
+            OnProgressReset?.Invoke();
+            SaveAndNotify();
+            Say("Tüm oyun verileri silindi", "All game data deleted");
         }
 
         private void AddXp(int amount)
@@ -242,12 +592,16 @@ namespace TarlaKafe.Core
             while (State.Xp >= EconomyCatalog.XpThresholdForStar(State.StarLevel + 1))
             {
                 State.StarLevel += 1;
-                if (State.StarLevel >= 3 && State.MenuSlots < 3) State.MenuSlots = 3;
+                State.MenuSlots = State.StarLevel >= 3 ? 3 : 2;
+                Sfx.Play(Sound.Level);
                 OnStarLevelUp?.Invoke(State.StarLevel);
             }
         }
 
-        private void EmitStatus(string msg) => OnStatusMessage?.Invoke(msg);
+        /// <summary>For tools that edit the state directly (preview captures).</summary>
+        public void AddRefresh() => SaveAndNotify();
+
+        private void Say(string tr, string en) => OnStatusMessage?.Invoke(Text(tr, en));
 
         private void SaveAndNotify()
         {

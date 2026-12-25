@@ -27,50 +27,79 @@ namespace TarlaKafe.World
         private IEnumerator Start()
         {
             Directory.CreateDirectory(_folder);
-            yield return new WaitForSeconds(1.5f);
-            // Show every look at once: ready, half grown, freshly planted and an empty plot.
+            yield return new WaitForSeconds(2f);
+            yield return Shot("1_start.png");
+
+            // Every look at once: ready, growing, empty and locked plots.
             var manager = GameManager.Instance;
             var state = manager.State;
-            state.StarLevel = 2;
-            state.Xp = 110;
-            var crops = new[] { CropId.Wheat, CropId.Tomato, CropId.Strawberry };
-            var progress = new[] { 1.1f, 0.7f, 1.1f };
+            state.StarLevel = 4;
+            state.Xp = 450;
+            state.Coins = 5000;
+            Click("Shop");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("2_shop.png");
+            Click("Close");
+            manager.Purchase(UpgradeId.FarmPlot);
+            var crops = new[] { CropId.Wheat, CropId.Tomato, CropId.Strawberry, CropId.Egg, CropId.Milk };
             for (int i = 0; i < state.FarmPlots.Count; i++)
             {
+                manager.PlantPlot(i, crops[i % crops.Length]);
                 var plot = state.FarmPlots[i];
-                plot.IsPlanted = i < crops.Length;
-                if (!plot.IsPlanted) continue;
-                plot.Crop = crops[i];
+                plot.IsPlanted = i != 3;
+                plot.Crop = crops[i % crops.Length];
                 plot.DurationMs = 600000;
-                plot.PlantedAtUnixMs = GameManager.NowMs - (long)(600000 * progress[i]);
-                plot.Watered = false;
+                plot.PlantedAtUnixMs = GameManager.NowMs - (long)(600000 * (i % 2 == 0 ? 1.1f : 0.7f));
             }
-            manager.AddGems(0); // refreshes the HUD
-            yield return new WaitForSeconds(1f);
-            yield return Shot("farm.png");
+            manager.AddRefresh();
+            yield return new WaitForSeconds(3f);
+            yield return Shot("3_farm.png");
 
-            // Exercise watering and harvesting so their effects and messages are visible.
-            FarmPlot.All[1].OnTapped();
-            FarmPlot.All[2].OnTapped();
+            FarmPlot.All[1].OnTapped(); // water
+            FarmPlot.All[1].OnTapped(); // offer to finish
             yield return new WaitForSeconds(0.3f);
-            yield return Shot("harvest.png");
+            yield return Shot("4_speedup.png");
+            Click("Close");
+
+            foreach (UpgradeId id in new[]
+                     {
+                         UpgradeId.CafeTable, UpgradeId.CafeTable, UpgradeId.DecorHerbShelf, UpgradeId.DecorFairyLights,
+                         UpgradeId.DecorWindowBench, UpgradeId.DecorCoffeeArt
+                     })
+                manager.Purchase(id);
+            Click("Toggle");
+            yield return new WaitForSeconds(6f);
+            yield return Shot("5_cafe.png");
+
+            var cafe = Object.FindAnyObjectByType<CafeWorld>();
+            var first = cafe.Seats[0];
+            first.Reply(5);
+            manager.CookRecipe(first.Order);
+            first.OnTapped();
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("6_serve.png");
             yield return new WaitForSeconds(3f);
 
-            GameObject.Find("Toggle").GetComponent<Button>().onClick.Invoke();
-            yield return new WaitForSeconds(5f);
-            yield return Shot("cafe.png");
-
-            // Cook every order that has ingredients, then serve it.
-            var cafe = Object.FindAnyObjectByType<CafeWorld>();
-            foreach (var customer in cafe.Seats)
+            foreach (var name in new[] { "BookButton", "MenuButton", "Settings" })
             {
-                if (customer == null) continue;
-                manager.CookRecipe(customer.Order);
-                customer.OnTapped();
+                Click(name);
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot("7_" + name + ".png");
+                Click("Close");
+                yield return null;
             }
-            yield return new WaitForSeconds(0.3f);
-            yield return Shot("serve.png");
+
+            manager.SetLanguage(false);
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("8_english.png");
             Application.Quit();
+        }
+
+        private static void Click(string name)
+        {
+            var found = GameObject.Find(name);
+            if (found == null) Debug.LogError("Preview: no button " + name);
+            else found.GetComponent<Button>().onClick.Invoke();
         }
 
         private IEnumerator Shot(string file)

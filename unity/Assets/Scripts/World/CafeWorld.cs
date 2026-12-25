@@ -8,12 +8,18 @@ namespace TarlaKafe.World
     /// <summary>Builds the cafe room and keeps one customer per table.</summary>
     public class CafeWorld : MonoBehaviour
     {
-        private static readonly Vector3[] TablePositions = { new Vector3(-1.8f, 0f, 0.4f), new Vector3(1.4f, 0f, -1.8f) };
+        private static readonly Vector3[] TablePositions =
+        {
+            new Vector3(-2.0f, 0f, 0.5f), new Vector3(1.4f, 0f, -1.9f), new Vector3(1.7f, 0f, 0.2f), new Vector3(-1.5f, 0f, -2.3f)
+        };
         private static readonly Vector3 SeatOffset = new Vector3(0f, 0f, 0.95f);
         private static readonly Vector3 DoorOffset = new Vector3(-3.6f, 0f, -3.6f);
         private const float RespawnDelay = 3f;
 
-        private readonly CustomerAgent[] _seats = new CustomerAgent[2];
+        private readonly CustomerAgent[] _seats = new CustomerAgent[Upgrades.MaxTables];
+        private readonly Transform[] _tables = new Transform[Upgrades.MaxTables];
+        private readonly bool[] _waiting = new bool[Upgrades.MaxTables];
+        private readonly Dictionary<UpgradeId, GameObject> _decor = new Dictionary<UpgradeId, GameObject>();
         private int _nextCharacter;
 
         public IReadOnlyList<CustomerAgent> Seats => _seats;
@@ -21,7 +27,49 @@ namespace TarlaKafe.World
         private void Start()
         {
             BuildRoom();
-            for (int i = 0; i < _seats.Length; i++) Spawn(i);
+            GameManager.Instance.OnStateChanged += Apply;
+            GameManager.Instance.OnProgressReset += ClearSeats;
+            Apply();
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnStateChanged -= Apply;
+                GameManager.Instance.OnProgressReset -= ClearSeats;
+            }
+        }
+
+        private void ClearSeats()
+        {
+            StopAllCoroutines();
+            for (int i = 0; i < _seats.Length; i++)
+            {
+                if (_seats[i] != null) Destroy(_seats[i].gameObject);
+                _seats[i] = null;
+                _waiting[i] = false;
+            }
+            _nextCharacter = 0;
+        }
+
+        /// <summary>Shows the tables and decorations that have been bought and seats customers at new tables.</summary>
+        private void Apply()
+        {
+            var state = GameManager.Instance.State;
+            for (int i = 0; i < _tables.Length; i++)
+            {
+                bool open = i < state.CafeTables;
+                _tables[i].gameObject.SetActive(open);
+                if (!open && _seats[i] != null)
+                {
+                    Destroy(_seats[i].gameObject);
+                    _seats[i] = null;
+                    _waiting[i] = false;
+                }
+                if (open && _seats[i] == null && !_waiting[i]) Spawn(i);
+            }
+            foreach (var pair in _decor) pair.Value.SetActive(state.UnlockedDecor.Contains(pair.Key.ToString()));
         }
 
         private static readonly Color Wall = new Color(1f, 0.89f, 0.70f);
@@ -50,22 +98,58 @@ namespace TarlaKafe.World
             Window(new Vector3(-1.7f, 1.45f, 3.98f), 0f);
             Window(new Vector3(3.98f, 1.45f, -1.7f), 90f);
             Menu(new Vector3(3.97f, 1.5f, 1.2f));
-            Lights();
+            BuildDecor();
 
             ModelLibrary.TryLoad("Furniture/pottedPlant", transform, new Vector3(3.45f, 0f, 3.45f));
-            ModelLibrary.TryLoad("Furniture/pottedPlant", transform, new Vector3(-3.4f, 0f, 3.4f));
             ModelLibrary.TryLoad("Furniture/pottedPlant", transform, new Vector3(3.4f, 0f, -3.4f));
-            ModelLibrary.TryLoad("Furniture/lampRoundFloor", transform, new Vector3(3.5f, 0f, -0.2f));
+            ModelLibrary.TryLoad("Furniture/lampRoundFloor", transform, new Vector3(3.5f, 0f, -0.9f));
 
-            foreach (var pos in TablePositions)
+            for (int i = 0; i < TablePositions.Length; i++)
             {
-                Rug(pos + new Vector3(0f, 0f, 0.4f));
-                if (ModelLibrary.TryLoad("Cafe_Table", transform, pos) == null)
-                    ModelLibrary.Part(PrimitiveType.Cylinder, transform, pos + new Vector3(0f, 0.4f, 0f), new Vector3(1f, 0.4f, 1f), Trim);
-                ModelLibrary.TryLoad("Cafe_Chair", transform, pos + SeatOffset);
-                ModelLibrary.TryLoad("Food/cup-coffee", transform, pos + new Vector3(-0.22f, 0.78f, -0.1f));
-                ModelLibrary.TryLoad("Food/cupcake", transform, pos + new Vector3(0.24f, 0.78f, 0.06f));
+                var table = ModelLibrary.Group("Table_" + (i + 1), transform, TablePositions[i]).transform;
+                _tables[i] = table;
+                Rug(table, new Vector3(0f, 0f, 0.4f));
+                if (ModelLibrary.TryLoad("Cafe_Table", table, Vector3.zero) == null)
+                    ModelLibrary.Part(PrimitiveType.Cylinder, table, new Vector3(0f, 0.4f, 0f), new Vector3(1f, 0.4f, 1f), Trim);
+                ModelLibrary.TryLoad("Cafe_Chair", table, SeatOffset);
+                ModelLibrary.TryLoad("Food/cup-coffee", table, new Vector3(-0.22f, 0.78f, -0.1f));
+                ModelLibrary.TryLoad("Food/cupcake", table, new Vector3(0.24f, 0.78f, 0.06f));
             }
+        }
+
+        private Transform DecorGroup(UpgradeId id)
+        {
+            var group = ModelLibrary.Group(id.ToString(), transform, Vector3.zero);
+            _decor[id] = group;
+            return group.transform;
+        }
+
+        private void BuildDecor()
+        {
+            // Herbs in pots on the left wall.
+            var herbs = DecorGroup(UpgradeId.DecorHerbShelf);
+            ModelLibrary.Block(herbs, new Vector3(-3.35f, 1.55f, 3.85f), new Vector3(1.1f, 0.08f, 0.32f), Trim, 0.02f);
+            for (int i = 0; i < 3; i++)
+                ModelLibrary.TryLoad("Furniture/plantSmall1", herbs, new Vector3(-3.7f + i * 0.36f, 1.59f, 3.83f));
+            ModelLibrary.TryLoad("Furniture/pottedPlant", herbs, new Vector3(-3.4f, 0f, 3.4f));
+
+            Lights(DecorGroup(UpgradeId.DecorFairyLights));
+
+            // Cushioned bench under the right-hand window.
+            var bench = DecorGroup(UpgradeId.DecorWindowBench);
+            ModelLibrary.Block(bench, new Vector3(3.65f, 0.22f, -2.0f), new Vector3(0.55f, 0.44f, 1.9f), Trim);
+            ModelLibrary.Block(bench, new Vector3(3.65f, 0.5f, -2.0f), new Vector3(0.52f, 0.14f, 1.84f), Berry);
+            for (int i = 0; i < 3; i++)
+                ModelLibrary.Block(bench, new Vector3(3.8f, 0.72f, -2.65f + i * 0.65f), new Vector3(0.14f, 0.34f, 0.42f),
+                    i == 1 ? Cream : new Color(0.98f, 0.76f, 0.25f), 0.07f);
+
+            var art = DecorGroup(UpgradeId.DecorCoffeeArt);
+            ModelLibrary.Block(art, new Vector3(-0.2f, 1.75f, 3.94f), new Vector3(0.8f, 1f, 0.08f), Trim, 0.03f);
+            ModelLibrary.Block(art, new Vector3(-0.2f, 1.75f, 3.89f), new Vector3(0.66f, 0.86f, 0.04f), Cream, 0.01f);
+            ModelLibrary.Block(art, new Vector3(-0.2f, 1.62f, 3.86f), new Vector3(0.36f, 0.3f, 0.03f), Berry, 0.08f);
+            ModelLibrary.Block(art, new Vector3(0.02f, 1.65f, 3.865f), new Vector3(0.14f, 0.16f, 0.02f), Berry, 0.05f);
+            for (int side = -1; side <= 1; side += 2)
+                ModelLibrary.Block(art, new Vector3(-0.2f + side * 0.08f, 1.95f, 3.865f), new Vector3(0.05f, 0.22f, 0.02f), Panel, 0.02f);
         }
 
         private void BuildShell()
@@ -175,7 +259,7 @@ namespace TarlaKafe.World
         }
 
         /// <summary>A sagging string of warm bulbs along both walls.</summary>
-        private void Lights()
+        private void Lights(Transform parent)
         {
             var bulb = ModelLibrary.Textured(Texture2D.whiteTexture, new Color(1f, 0.84f, 0.40f), Vector2.one, 0.7f);
             for (int i = 0; i <= 18; i++)
@@ -183,17 +267,17 @@ namespace TarlaKafe.World
                 float t = -3.8f + i * 0.42f;
                 float y = 2.62f - Mathf.Abs(Mathf.Sin(i * Mathf.PI / 6f)) * 0.2f;
                 foreach (var at in new[] { new Vector3(t, y, 3.9f), new Vector3(3.9f, y, t) })
-                    ModelLibrary.Ball(transform, at, Vector3.one * 0.11f, Color.white).GetComponent<Renderer>().sharedMaterial = bulb;
+                    ModelLibrary.Ball(parent, at, Vector3.one * 0.11f, Color.white).GetComponent<Renderer>().sharedMaterial = bulb;
             }
         }
 
-        private void Rug(Vector3 position)
+        private void Rug(Transform parent, Vector3 position)
         {
             float[] sizes = { 2.5f, 2.15f, 1.55f };
             Color[] colors = { Berry, Cream, new Color(0.94f, 0.56f, 0.40f) };
             for (int i = 0; i < sizes.Length; i++)
             {
-                ModelLibrary.Part(PrimitiveType.Cylinder, transform, position + new Vector3(0f, 0.014f + i * 0.004f, 0f),
+                ModelLibrary.Part(PrimitiveType.Cylinder, parent, position + new Vector3(0f, 0.014f + i * 0.004f, 0f),
                     new Vector3(sizes[i], 0.006f, sizes[i]), colors[i]);
             }
         }
@@ -218,7 +302,9 @@ namespace TarlaKafe.World
 
         private IEnumerator Respawn(int seatIndex)
         {
+            _waiting[seatIndex] = true;
             yield return new WaitForSeconds(RespawnDelay);
+            _waiting[seatIndex] = false;
             Spawn(seatIndex);
         }
 
@@ -233,15 +319,24 @@ namespace TarlaKafe.World
             return CharacterCatalog.Characters[0];
         }
 
+        /// <summary>Favourites first (especially ones on today's menu), sometimes whatever the menu offers.</summary>
         private static RecipeId PickOrder(CharacterCard card, int star)
         {
-            var options = card.FavoriteRecipes.FindAll(r => EconomyCatalog.IsRecipeAvailable(r, star));
-            if (options.Count == 0)
+            var manager = GameManager.Instance;
+            var favorites = card.FavoriteRecipes.FindAll(r => EconomyCatalog.IsRecipeAvailable(r, star));
+            var menu = new List<RecipeId>();
+            var all = new List<RecipeId>();
+            foreach (var recipe in EconomyCatalog.Recipes)
             {
-                foreach (var recipe in EconomyCatalog.Recipes)
-                    if (EconomyCatalog.IsRecipeAvailable(recipe.Id, star)) options.Add(recipe.Id);
+                if (!EconomyCatalog.IsRecipeAvailable(recipe.Id, star)) continue;
+                all.Add(recipe.Id);
+                if (manager.OnMenu(recipe.Id)) menu.Add(recipe.Id);
             }
-            return options[Random.Range(0, options.Count)];
+
+            var liked = favorites.FindAll(manager.OnMenu);
+            var pool = liked.Count > 0 ? liked : favorites;
+            if (pool.Count == 0 || Random.value < 0.3f) pool = menu.Count > 0 && Random.value < 0.7f ? menu : all;
+            return pool[Random.Range(0, pool.Count)];
         }
     }
 }

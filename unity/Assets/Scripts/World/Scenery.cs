@@ -188,6 +188,23 @@ namespace TarlaKafe.World
             ModelLibrary.Part(PrimitiveType.Cylinder, parent, position, new Vector3(width, 0.01f, depth), color);
         }
 
+        public static void Scarecrow(Transform root, Vector3 position)
+        {
+            var crow = ModelLibrary.Group("Scarecrow", root, position).transform;
+            crow.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            ModelLibrary.Block(crow, new Vector3(0f, 0.55f, 0f), new Vector3(0.12f, 1.1f, 0.12f), Wood);
+            ModelLibrary.Block(crow, new Vector3(0f, 0.95f, 0f), new Vector3(1.1f, 0.12f, 0.12f), Wood);
+            ModelLibrary.Block(crow, new Vector3(0f, 0.85f, 0f), new Vector3(0.52f, 0.52f, 0.3f), new Color(0.30f, 0.55f, 0.85f), 0.12f);
+            ModelLibrary.Ball(crow, new Vector3(0f, 1.3f, 0f), Vector3.one * 0.38f, Straw);
+            ModelLibrary.Shape(MeshFactory.Frustum(0.36f, 0.32f, 0.06f, 12), crow, new Vector3(0f, 1.42f, 0f), Roof);
+            ModelLibrary.Shape(MeshFactory.Frustum(0.22f, 0.12f, 0.24f, 12), crow, new Vector3(0f, 1.47f, 0f), Roof);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                ModelLibrary.Ball(crow, new Vector3(side * 0.55f, 0.95f, 0f), Vector3.one * 0.2f, Straw);
+                ModelLibrary.Ball(crow, new Vector3(side * 0.08f, 1.34f, -0.17f), Vector3.one * 0.05f, Roof);
+            }
+        }
+
         public static void HayBale(Transform root, Vector3 position, float yaw)
         {
             var bale = ModelLibrary.Group("Hay", root, position).transform;

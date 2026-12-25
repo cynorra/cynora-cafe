@@ -216,6 +216,57 @@ namespace TarlaKafe.UI
                     art.Add(Ellipse(69, 70, 22, 12, 32), 0x6CC24A);
                     break;
 
+                case "gear":
+                    var cog = Circle(50, 50, 27);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * Mathf.PI / 4f;
+                        cog = Union(cog, Line(50, 50, 50 + Mathf.Cos(a) * 36, 50 + Mathf.Sin(a) * 36, 8));
+                    }
+                    art.Add(Cut(cog, Circle(50, 50, 12)), 0xB9B2A8);
+                    break;
+                case "book":
+                    art.Add(Box(50, 48, 36, 40, 8), 0x9B6BE0);
+                    art.Add(Box(55, 50, 28, 33, 4), 0xFFF3D8);
+                    art.Flat(Union(Circle(49, 56, 8), Circle(62, 56, 8), Poly(42, 54, 69, 54, 55, 36)), 0xE8544A);
+                    break;
+                case "up":
+                    art.Add(Round(Poly(50, 90, 12, 52, 34, 52, 34, 14, 66, 14, 66, 52, 88, 52), 3), 0x8BE05A);
+                    break;
+                case "share":
+                    art.Add(Union(Line(28, 50, 72, 76, 5), Line(28, 50, 72, 24, 5)), 0xFFFFFF);
+                    art.Add(Circle(28, 50, 15), 0xFFFFFF);
+                    art.Add(Circle(72, 76, 15), 0xFFFFFF);
+                    art.Add(Circle(72, 24, 15), 0xFFFFFF);
+                    break;
+                case "box":
+                    art.Add(Box(50, 42, 38, 30, 5), 0xD98B32);
+                    art.Add(Box(50, 74, 43, 10, 4), 0xF2B455);
+                    art.Flat(Box(50, 45, 8, 28), 0xFFE0A0);
+                    break;
+                case "table":
+                    art.Add(Box(50, 38, 6, 28, 3), 0x9A6238);
+                    art.Add(Box(50, 12, 24, 6, 4), 0x9A6238);
+                    art.Add(Ellipse(50, 68, 42, 16), 0xF2B455);
+                    break;
+                case "pot":
+                    art.Add(Ellipse(34, 64, 12, 24, 35), 0x6CC24A);
+                    art.Add(Ellipse(66, 64, 12, 24, -35), 0x5DAA3B);
+                    art.Add(Ellipse(50, 70, 11, 26), 0x7ECB4D);
+                    art.Add(Poly(24, 46, 76, 46, 68, 8, 32, 8), 0xD9673A);
+                    break;
+                case "bulb":
+                    art.Add(Box(50, 22, 14, 14, 4), 0xB9B2A8);
+                    art.Add(Circle(50, 60, 30), 0xFFD94A);
+                    art.Flat(Ellipse(40, 70, 7, 11, -30), 0xFFFFFF);
+                    break;
+                case "bench":
+                    art.Add(Box(24, 22, 6, 14, 2), 0x9A6238);
+                    art.Add(Box(76, 22, 6, 14, 2), 0x9A6238);
+                    art.Add(Box(50, 64, 40, 20, 8), 0x4DB4F0);
+                    art.Add(Box(50, 40, 44, 11, 6), 0xE8544A);
+                    break;
+
                 case "Wheat":
                     art.Add(Line(50, 8, 50, 62, 3), 0xD99A22);
                     for (int i = 0; i < 3; i++)

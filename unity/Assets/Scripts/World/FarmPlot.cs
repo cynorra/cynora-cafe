@@ -1,7 +1,9 @@
 using System.Collections;
+using System;
 using System.Collections.Generic;
 using TarlaKafe.Core;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace TarlaKafe.World
 {
@@ -34,6 +36,12 @@ namespace TarlaKafe.World
         private string _shownKey = "";
         private bool _wet;
         private Coroutine _bounce;
+        private GameObject _bed, _sign;
+
+        /// <summary>Tapped a plot that is still locked (the HUD opens the shop).</summary>
+        public static Action LockedTapped;
+        /// <summary>Tapped a watered, still growing plot (the HUD offers to finish it).</summary>
+        public static Action<int> SpeedUpRequested;
 
         public int Index { get; private set; }
 
@@ -46,20 +54,37 @@ namespace TarlaKafe.World
             box.center = new Vector3(0f, 0.3f, 0f);
             box.size = new Vector3(2f, 0.8f, 2f);
 
-            _soil = ModelLibrary.Block(transform, new Vector3(0f, 0.08f, 0f), new Vector3(1.86f, 0.2f, 1.86f), DrySoil).GetComponent<Renderer>();
+            var bed = ModelLibrary.Group("Bed", transform, Vector3.zero).transform;
+            _bed = bed.gameObject;
+            BuildSign();
+            _soil = ModelLibrary.Block(bed, new Vector3(0f, 0.08f, 0f), new Vector3(1.86f, 0.2f, 1.86f), DrySoil).GetComponent<Renderer>();
             for (int i = -1; i <= 1; i++)
             {
-                _ridges.Add(ModelLibrary.Block(transform, new Vector3(0f, 0.18f, i * 0.55f), new Vector3(1.66f, 0.14f, 0.32f),
+                _ridges.Add(ModelLibrary.Block(bed, new Vector3(0f, 0.18f, i * 0.55f), new Vector3(1.66f, 0.14f, 0.32f),
                     DryRidge, 0.07f).GetComponent<Renderer>());
             }
             for (int side = -1; side <= 1; side += 2)
             {
-                ModelLibrary.Block(transform, new Vector3(0f, 0.13f, side * 0.96f), new Vector3(2.04f, 0.26f, 0.14f), Frame);
-                ModelLibrary.Block(transform, new Vector3(side * 0.96f, 0.13f, 0f), new Vector3(0.14f, 0.26f, 2.04f), Frame);
-                ModelLibrary.Block(transform, new Vector3(side * 0.96f, 0.18f, 0.96f), new Vector3(0.2f, 0.36f, 0.2f), FramePost);
-                ModelLibrary.Block(transform, new Vector3(side * 0.96f, 0.18f, -0.96f), new Vector3(0.2f, 0.36f, 0.2f), FramePost);
+                ModelLibrary.Block(bed, new Vector3(0f, 0.13f, side * 0.96f), new Vector3(2.04f, 0.26f, 0.14f), Frame);
+                ModelLibrary.Block(bed, new Vector3(side * 0.96f, 0.13f, 0f), new Vector3(0.14f, 0.26f, 2.04f), Frame);
+                ModelLibrary.Block(bed, new Vector3(side * 0.96f, 0.18f, 0.96f), new Vector3(0.2f, 0.36f, 0.2f), FramePost);
+                ModelLibrary.Block(bed, new Vector3(side * 0.96f, 0.18f, -0.96f), new Vector3(0.2f, 0.36f, 0.2f), FramePost);
             }
-            _crop = ModelLibrary.Group("Crop", transform, new Vector3(0f, 0.22f, 0f)).transform;
+            _crop = ModelLibrary.Group("Crop", bed, new Vector3(0f, 0.22f, 0f)).transform;
+        }
+
+        /// <summary>A weedy patch with a wooden "+" sign where a plot can be bought.</summary>
+        private void BuildSign()
+        {
+            var sign = ModelLibrary.Group("Locked", transform, Vector3.zero).transform;
+            _sign = sign.gameObject;
+            ModelLibrary.Block(sign, new Vector3(0f, 0.02f, 0f), new Vector3(1.8f, 0.06f, 1.8f), new Color(0.62f, 0.56f, 0.32f), 0.03f);
+            var board = ModelLibrary.Group("Board", sign, Vector3.zero).transform;
+            board.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            ModelLibrary.Block(board, new Vector3(0f, 0.3f, 0f), new Vector3(0.12f, 0.6f, 0.12f), FramePost);
+            ModelLibrary.Block(board, new Vector3(0f, 0.68f, -0.03f), new Vector3(0.7f, 0.46f, 0.1f), Frame);
+            ModelLibrary.Block(board, new Vector3(0f, 0.68f, -0.09f), new Vector3(0.3f, 0.09f, 0.03f), Color.white, 0.01f);
+            ModelLibrary.Block(board, new Vector3(0f, 0.68f, -0.09f), new Vector3(0.09f, 0.3f, 0.03f), Color.white, 0.01f);
         }
 
         private void OnDestroy() => All.Remove(this);
@@ -67,6 +92,8 @@ namespace TarlaKafe.World
         private void Update()
         {
             var data = Data;
+            if (_bed.activeSelf != (data != null)) _bed.SetActive(data != null);
+            if (_sign.activeSelf != (data == null)) _sign.SetActive(data == null);
             if (data == null) return;
 
             if (_wet != data.Watered)
@@ -173,7 +200,11 @@ namespace TarlaKafe.World
         public void OnTapped()
         {
             var data = Data;
-            if (data == null) return;
+            if (data == null)
+            {
+                LockedTapped?.Invoke();
+                return;
+            }
             var manager = GameManager.Instance;
 
             if (_bounce != null) StopCoroutine(_bounce);
@@ -192,6 +223,10 @@ namespace TarlaKafe.World
             {
                 if (manager.WaterPlot(Index))
                     HarvestBurst.Spawn(transform.position + Vector3.up * 0.9f, new Color(0.30f, 0.70f, 0.98f));
+            }
+            else
+            {
+                SpeedUpRequested?.Invoke(Index);
             }
         }
 
