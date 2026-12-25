@@ -61,7 +61,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           TK_VERSION_CODE: ${{ github.run_number }}
           TK_AAB: ${{ inputs.build_aab == true && '1' || '0' }}
-          TK_EMULATOR: ${{ inputs.emulator_x86_64 != false && '1' || '0' }}
+          TK_EMULATOR: ${{ (github.event_name == 'push' || inputs.emulator_x86_64 == true) && '1' || '0' }}
           TK_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           TK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           TK_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -69,6 +69,7 @@ jobs:
           projectPath: unity
           unityVersion: 6000.4.5f1
           targetPlatform: Android
+          versioning: None
           buildMethod: TarlaKafe.EditorTools.AndroidBuild.CiBuild
 
       - name: Upload Android build artifact
