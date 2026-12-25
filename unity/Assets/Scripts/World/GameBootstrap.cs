@@ -50,6 +50,7 @@ namespace TarlaKafe.World
             RenderSettings.ambientSkyColor = new Color(0.66f, 0.70f, 0.78f);
             RenderSettings.ambientEquatorColor = new Color(0.58f, 0.54f, 0.50f);
             RenderSettings.ambientGroundColor = new Color(0.36f, 0.30f, 0.24f);
+            sun.gameObject.AddComponent<CozyAtmosphere>().Init(sun);
 
             BuildFarm(new GameObject("FarmWorld").transform);
 

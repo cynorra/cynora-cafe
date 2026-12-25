@@ -23,8 +23,8 @@ namespace TarlaKafe.EditorTools
     public static class AndroidBuild
     {
         private const string PackageName = "com.cynora.cozyfarm";
-        private const string Version = "0.7.0";
-        private const int VersionCode = 7;
+        private const string Version = "0.7.1";
+        private const int VersionCode = 8;
         // Google's public sample app id; replace with the real AdMob app id before release.
         private const string AdMobAppId = "ca-app-pub-3940256099942544~3347511713";
         private const string IconPath = "Assets/Art/app_icon.png";

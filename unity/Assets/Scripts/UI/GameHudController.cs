@@ -93,6 +93,7 @@ namespace TarlaKafe.UI
             manager.OnCropHarvested += OnHarvest;
             manager.OnCustomerServed += OnServed;
             manager.OnTutorialFinished += OnTutorialFinished;
+            CozyAtmosphere.OnGoldenHourChanged += OnGoldenHour;
             FarmPlot.LockedTapped = OpenShop;
             FarmPlot.SpeedUpRequested = OpenSpeedUp;
             Refresh();
@@ -108,6 +109,12 @@ namespace TarlaKafe.UI
             manager.OnCropHarvested -= OnHarvest;
             manager.OnCustomerServed -= OnServed;
             manager.OnTutorialFinished -= OnTutorialFinished;
+            CozyAtmosphere.OnGoldenHourChanged -= OnGoldenHour;
+        }
+
+        private void OnGoldenHour(bool golden)
+        {
+            if (golden) ShowToast(T("Altın Saat! Kafede +%25 bahşiş", "Golden Hour! +25% cafe tips"));
         }
 
         private static bool Turkish => GameManager.Instance.State.IsTurkish;

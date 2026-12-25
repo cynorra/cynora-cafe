@@ -307,6 +307,8 @@ namespace TarlaKafe.Core
             int tip = TipFor(waitedSeconds, replyBonus);
             bool favorite = CharacterCatalog.Get(charId).FavoriteRecipes.Contains(recipeId);
             if (favorite) tip = Mathf.Max(tip + 1, Mathf.RoundToInt(tip * 1.5f));
+            bool goldenHour = World.CozyAtmosphere.IsGoldenHour;
+            if (goldenHour) tip = Mathf.Max(tip + 1, Mathf.RoundToInt(tip * 1.25f));
             int total = (int)price + tip;
 
             State.Coins += total;
@@ -322,17 +324,42 @@ namespace TarlaKafe.Core
             State.Reputation = sum / State.RecentSatisfaction.Count;
 
             var mem = GetOrCreateMemory(charId);
+            int oldLevel = mem.RelationshipLevel;
             mem.Visits += 1;
             mem.RelationshipLevel = 1 + mem.Visits / 3;
             mem.LastOrders.Add(recipeId.ToString());
             if (mem.LastOrders.Count > 3) mem.LastOrders.RemoveAt(0);
             mem.OneLineMemory = Text($"{mem.Visits}. ziyaretinde {def.NameTr} çok beğendi.", $"Loved the {def.NameEn} on visit #{mem.Visits}.");
 
+            bool leveledBond = mem.RelationshipLevel > oldLevel;
+            CropDef giftCrop = null;
+            if (leveledBond)
+            {
+                State.Gems += 1;
+                var unlocked = EconomyCatalog.Crops.FindAll(c => c.UnlockStar <= State.StarLevel);
+                if (unlocked.Count > 0)
+                {
+                    giftCrop = unlocked[(mem.Visits + (int)charId) % unlocked.Count];
+                    Add(State.Crops, giftCrop.Id.ToString(), 2);
+                }
+            }
+
             Sfx.Play(Sound.Coin);
             AddXp(XpServe);
             OnCustomerServed?.Invoke(charId, total, tip);
-            Say(favorite ? $"+{total} altın (+{tip} bahşiş, Favori!)" : $"+{total} altın (+{tip} bahşiş)!",
-                favorite ? $"+{total} coins (+{tip} tip, Favorite!)" : $"+{total} coins (+{tip} tip)!");
+            if (leveledBond)
+            {
+                var person = CharacterCatalog.Get(charId);
+                string giftTr = giftCrop != null ? $", +2 {giftCrop.NameTr}" : "";
+                string giftEn = giftCrop != null ? $", +2 {giftCrop.NameEn}" : "";
+                Say($"{person.NameTr} ile yakınlık {mem.RelationshipLevel}! Hediye: +1 Elmas{giftTr}",
+                    $"Bond {mem.RelationshipLevel} with {person.NameEn}! Gift: +1 Gem{giftEn}");
+            }
+            else
+            {
+                Say(favorite ? $"+{total} altın (+{tip} bahşiş, Favori!)" : $"+{total} altın (+{tip} bahşiş)!",
+                    favorite ? $"+{total} coins (+{tip} tip, Favorite!)" : $"+{total} coins (+{tip} tip)!");
+            }
             AdvanceTutorial(2);
             SaveAndNotify();
             return true;
