@@ -22,6 +22,7 @@ namespace TarlaKafe.Services
         private RewardedAd _ad;
         private bool _started;
         private bool _loading;
+        private int _failedLoads;
 
         public bool CanChangePrivacyOptions =>
             ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
@@ -76,8 +77,11 @@ namespace TarlaKafe.Services
                 if (error != null)
                 {
                     Debug.LogWarning("Rewarded ad failed to load: " + error.GetMessage());
+                    // Try again later (15 s doubling to 4 min) instead of waiting for the next tap.
+                    Invoke(nameof(Load), 15f * (1 << Mathf.Min(_failedLoads++, 4)));
                     return;
                 }
+                _failedLoads = 0;
                 _ad = ad;
             });
         }

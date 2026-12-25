@@ -38,3 +38,9 @@ unity/*.sln
 # Local tool state
 .serena/
 graphify-out/
+
+# Crash dumps, generated test-run data and private research exports
+hs_err_pid*.log
+replay_pid*.log
+Keyword Stats*.csv
+unity/Assets/Resources/PerformanceTestRun*.json*

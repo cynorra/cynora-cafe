@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace TarlaKafe.Core
 {
+    [Serializable]
     public struct OfflineEarnings
     {
         public int Minutes;
@@ -25,7 +26,7 @@ namespace TarlaKafe.Core
 
         public GameState State { get; private set; }
         public CropId SelectedSeed { get; set; } = CropId.Wheat;
-        public OfflineEarnings? PendingOffline { get; private set; }
+        public OfflineEarnings? PendingOffline => State.Offline.Coins > 0 ? State.Offline : (OfflineEarnings?)null;
 
         public event Action OnStateChanged;
         public event Action<int, CropId> OnCropHarvested;
@@ -89,6 +90,9 @@ namespace TarlaKafe.Core
         }
 
         public static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        /// <summary>Day number on the player's own calendar, so daily limits reset at local midnight.</summary>
+        private static long Today => (long)(DateTime.Now.Date - DateTime.UnixEpoch).TotalDays;
 
         public string Text(string tr, string en) => State.IsTurkish ? tr : en;
 
@@ -440,7 +444,7 @@ namespace TarlaKafe.Core
         {
             get
             {
-                long today = NowMs / (24L * 60 * 60 * 1000);
+                long today = Today;
                 return State.LastGemDay == today
                     ? Mathf.Max(0, EconomyCatalog.MaxDailyFreeGems - State.AdGemsToday)
                     : EconomyCatalog.MaxDailyFreeGems;
@@ -450,7 +454,7 @@ namespace TarlaKafe.Core
         public bool ClaimAdGem()
         {
             if (AdGemsLeft <= 0) return false;
-            long today = NowMs / (24L * 60 * 60 * 1000);
+            long today = Today;
             if (State.LastGemDay != today)
             {
                 State.LastGemDay = today;
@@ -476,7 +480,7 @@ namespace TarlaKafe.Core
 
         private void EnsureDailyQuests()
         {
-            long today = NowMs / (24L * 60 * 60 * 1000);
+            long today = Today;
             if (State.DailyQuestDay == today) return;
             State.DailyQuestDay = today;
             State.DailyHarvests = 0;
@@ -541,26 +545,29 @@ namespace TarlaKafe.Core
         private void CollectOffline(long since)
         {
             if (since <= 0) return;
-            int minutes = (int)Math.Min((NowMs - since) / 60000L, EconomyCatalog.MaxOfflineHours * 60);
+            // Unclaimed income counts toward the same cap, so reopening cannot stack past it.
+            var pending = State.Offline;
+            int minutes = (int)Math.Min((NowMs - since) / 60000L, EconomyCatalog.MaxOfflineHours * 60 - pending.Minutes);
             if (minutes < MinOfflineMinutes || State.TotalOrdersServed == 0) return;
 
             int customers = Mathf.Max(1, minutes / OfflineMinutesPerCustomer) * State.CafeTables;
             int each = 12 + State.StarLevel * 4 + State.Reputation / 15 + State.DecorScore;
             var visitors = CharacterCatalog.Characters;
-            PendingOffline = new OfflineEarnings
+            State.Offline = new OfflineEarnings
             {
-                Minutes = minutes,
-                Customers = customers,
-                Coins = customers * each,
+                Minutes = pending.Minutes + minutes,
+                Customers = pending.Customers + customers,
+                Coins = pending.Coins + customers * each,
                 Visitor = visitors[(minutes + State.TotalOrdersServed) % visitors.Count].Id
             };
+            LocalSaveManager.Save(State);
         }
 
         public void ClaimOffline(bool doubled)
         {
             if (PendingOffline == null) return;
-            State.Coins += PendingOffline.Value.Coins * (doubled ? 2 : 1);
-            PendingOffline = null;
+            State.Coins += State.Offline.Coins * (doubled ? 2 : 1);
+            State.Offline = default;
             Sfx.Play(Sound.Coin);
             SaveAndNotify();
         }
@@ -601,7 +608,6 @@ namespace TarlaKafe.Core
             bool turkish = State.IsTurkish;
             bool soundOn = State.SoundOn;
             LocalSaveManager.DeleteAll();
-            PendingOffline = null;
             _pausedAt = 0;
             SelectedSeed = CropId.Wheat;
             State = GameState.CreateDefault();

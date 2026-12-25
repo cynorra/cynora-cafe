@@ -76,6 +76,8 @@ namespace TarlaKafe.Core
         public int DailyCooks = 0;
         public int DailyServes = 0;
         public int DailyClaimedMask = 0;
+        /// <summary>Unclaimed offline income; saved so closing the game cannot lose it.</summary>
+        public OfflineEarnings Offline;
         public List<string> ActiveMenu = new List<string>();
         public List<int> RecentSatisfaction = new List<int>();
 

@@ -37,4 +37,19 @@ Müşteri iskelet animasyonları henüz bağlı değil; yürüme/sevinme kodla z
 - `Assets/Scripts/Core/` — ekonomi, karakterler, kayıt (atomik yazma + yedek), oyun kuralları.
 - `Assets/Scripts/World/` — açılış (`GameBootstrap`), tarla, kafe, müşteri, kamera, model yükleme.
 - `Assets/Scripts/UI/` — arayüz.
-- `Assets/Scripts/Services/` — AdMob ve Firebase köprüleri (SDK henüz bağlı değil).
+- `Assets/Scripts/Services/` — AdMob (bağlı, test reklam kimlikleriyle), paylaşım ve Firebase köprüsü (Firebase SDK bağlı değil).
+
+## GitHub ile APK / AAB
+`.github/workflows/unity-android.yml`, `unity/` değişince çalışır; "Run workflow" ile elle de başlatılır (AAB seçeneği orada).
+
+Depo ayarlarında (Settings > Secrets and variables > Actions) şunlar olmalı; yoksa derleme atlanır ve uyarı verilir:
+
+| Secret | İçerik |
+|---|---|
+| `UNITY_EMAIL`, `UNITY_PASSWORD` | Unity hesabı |
+| `UNITY_LICENSE` | `.ulf` lisans dosyasının tüm içeriği (ya da Pro için `UNITY_SERIAL`) |
+| `COZYFARM_KEYSTORE_BASE64`, `COZYFARM_KEYSTORE_PASSWORD`, `COZYFARM_KEY_ALIAS`, `COZYFARM_KEY_PASSWORD` | Cozy Farm imza anahtarı (dördü birlikte). Yoksa `ANDROID_*` anahtarı kullanılır. |
+
+## Yayından önce
+- `Editor/AndroidBuild.cs` içindeki AdMob uygulama kimliği ve `Services/AdMobBridge.cs` içindeki reklam birimi hâlâ Google'ın test değerleri.
+- Oyun `https://cynora.com/cozy-farm/privacy` adresine bağlanıyor; bu sayfa yayında olmalı (metin: `docs/cozy-farm-privacy.md`).

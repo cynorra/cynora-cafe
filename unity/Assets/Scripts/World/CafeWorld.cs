@@ -319,16 +319,29 @@ namespace TarlaKafe.World
             return CharacterCatalog.Characters[0];
         }
 
+        /// <summary>
+        /// Coffee takes four hours to grow. Without beans in stock or in the ground, a coffee order
+        /// would block its table for that long, so it is not asked for.
+        /// </summary>
+        private static bool CanSoonMake(RecipeId id)
+        {
+            var manager = GameManager.Instance;
+            if (manager.GetRecipeCount(id) > 0) return true;
+            if (!EconomyCatalog.GetRecipe(id).CropIngredients.TryGetValue(CropId.Coffee, out int need)) return true;
+            return manager.GetCropCount(CropId.Coffee) >= need
+                || manager.State.FarmPlots.Exists(p => p.IsPlanted && p.Crop == CropId.Coffee);
+        }
+
         /// <summary>Favourites first (especially ones on today's menu), sometimes whatever the menu offers.</summary>
         private static RecipeId PickOrder(CharacterCard card, int star)
         {
             var manager = GameManager.Instance;
-            var favorites = card.FavoriteRecipes.FindAll(r => EconomyCatalog.IsRecipeAvailable(r, star));
+            var favorites = card.FavoriteRecipes.FindAll(r => EconomyCatalog.IsRecipeAvailable(r, star) && CanSoonMake(r));
             var menu = new List<RecipeId>();
             var all = new List<RecipeId>();
             foreach (var recipe in EconomyCatalog.Recipes)
             {
-                if (!EconomyCatalog.IsRecipeAvailable(recipe.Id, star)) continue;
+                if (!EconomyCatalog.IsRecipeAvailable(recipe.Id, star) || !CanSoonMake(recipe.Id)) continue;
                 all.Add(recipe.Id);
                 if (manager.OnMenu(recipe.Id)) menu.Add(recipe.Id);
             }

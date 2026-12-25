@@ -15,16 +15,20 @@ namespace TarlaKafe.EditorTools
     /// Android settings and builds. Batch mode, with -buildTarget Android:
     ///   -executeMethod TarlaKafe.EditorTools.AndroidBuild.Configure   (once, then quit)
     ///   -executeMethod TarlaKafe.EditorTools.AndroidBuild.Apk
-    /// Environment: TK_ANDROID_SDK, TK_ANDROID_NDK, TK_JDK point to the tools;
-    /// TK_EMULATOR=1 adds the x86-64 architecture; TK_AAB=1 builds an app bundle.
-    /// Setting TK_KEYSTORE / TK_KEYSTORE_PASS / TK_KEY_ALIAS / TK_KEY_PASS signs with that key
-    /// (never store the passwords in the project); without them the build is debug-signed.
+    /// Environment: TK_ANDROID_SDK, TK_ANDROID_NDK, TK_JDK point to the tools.
+    /// Build options come from the command line (CI, where environment variables do not reach the
+    /// build container) or from the environment (local):
+    ///   -tkVersionCode N / TK_VERSION_CODE; -tkEmulator 1 / TK_EMULATOR adds x86-64;
+    ///   -tkAab 1 / TK_AAB builds an app bundle.
+    /// Signing: -androidKeystoreName, -androidKeystorePass, -androidKeyaliasName, -androidKeyaliasPass
+    /// or TK_KEYSTORE, TK_KEYSTORE_PASS, TK_KEY_ALIAS, TK_KEY_PASS (never store the passwords in the
+    /// project). Without a keystore an APK is debug-signed and an app bundle is refused.
     /// </summary>
     public static class AndroidBuild
     {
         private const string PackageName = "com.cynora.cozyfarm";
-        private const string Version = "0.7.1";
-        private const int VersionCode = 8;
+        private const string Version = "0.8.0";
+        private const int VersionCode = 9;
         // Google's public sample app id; replace with the real AdMob app id before release.
         private const string AdMobAppId = "ca-app-pub-3940256099942544~3347511713";
         private const string IconPath = "Assets/Art/app_icon.png";
@@ -38,7 +42,7 @@ namespace TarlaKafe.EditorTools
             PlayerSettings.productName = "Cozy Farm";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageName);
-            int code = int.TryParse(Environment.GetEnvironmentVariable("TK_VERSION_CODE"), out var envCode) && envCode > 0
+            int code = int.TryParse(Option("-tkVersionCode", "TK_VERSION_CODE"), out var envCode) && envCode > 0
                 ? envCode
                 : VersionCode;
             PlayerSettings.Android.bundleVersionCode = code;
@@ -62,20 +66,26 @@ namespace TarlaKafe.EditorTools
         public static void Apk()
         {
             UseTools();
-            bool bundle = Environment.GetEnvironmentVariable("TK_AAB") == "1";
+            bool bundle = Option("-tkAab", "TK_AAB") == "1";
             var architectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
-            if (Environment.GetEnvironmentVariable("TK_EMULATOR") == "1") architectures |= AndroidArchitecture.X86_64;
+            if (Option("-tkEmulator", "TK_EMULATOR") == "1") architectures |= AndroidArchitecture.X86_64;
             PlayerSettings.Android.targetArchitectures = architectures;
             EditorUserBuildSettings.buildAppBundle = bundle;
 
-            var keystore = Environment.GetEnvironmentVariable("TK_KEYSTORE");
+            var keystore = Option("-androidKeystoreName", "TK_KEYSTORE");
             PlayerSettings.Android.useCustomKeystore = !string.IsNullOrEmpty(keystore);
             if (PlayerSettings.Android.useCustomKeystore)
             {
-                PlayerSettings.Android.keystoreName = keystore;
-                PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("TK_KEYSTORE_PASS");
-                PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("TK_KEY_ALIAS");
-                PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("TK_KEY_PASS");
+                PlayerSettings.Android.keystoreName = Path.GetFullPath(keystore);
+                PlayerSettings.Android.keystorePass = Option("-androidKeystorePass", "TK_KEYSTORE_PASS");
+                PlayerSettings.Android.keyaliasName = Option("-androidKeyaliasName", "TK_KEY_ALIAS");
+                PlayerSettings.Android.keyaliasPass = Option("-androidKeyaliasPass", "TK_KEY_PASS");
+            }
+            else if (bundle)
+            {
+                Debug.LogError("Cozy Farm: an app bundle for Play needs a release keystore.");
+                EditorApplication.Exit(1);
+                return;
             }
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -85,6 +95,15 @@ namespace TarlaKafe.EditorTools
                 target = BuildTarget.Android
             });
             if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        private static string Option(string argument, string variable)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, argument);
+            return i >= 0 && i + 1 < args.Length && args[i + 1].Length > 0
+                ? args[i + 1]
+                : Environment.GetEnvironmentVariable(variable);
         }
 
         private static void UseTools()
