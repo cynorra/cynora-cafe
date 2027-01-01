@@ -38,7 +38,7 @@ namespace TarlaKafe.EditorTools
             TarlaKafeSceneSetup.CreateMainScene();
 
             PlayerSettings.companyName = "Cynora";
-            PlayerSettings.productName = "Cozy Farm";
+            PlayerSettings.productName = "Berry Acre";
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageName);
             int code = int.TryParse(Option("-tkVersionCode", "TK_VERSION_CODE"), out var envCode) && envCode > 0
@@ -53,7 +53,7 @@ namespace TarlaKafe.EditorTools
             SetIcon();
             SetAdMobAppId();
             AssetDatabase.SaveAssets();
-            Debug.Log("Cozy Farm: Android configured.");
+            Debug.Log("Berry Acre: Android configured.");
         }
 
         public static void CiBuild()
@@ -82,7 +82,7 @@ namespace TarlaKafe.EditorTools
             }
             else if (bundle)
             {
-                Debug.LogError("Cozy Farm: an app bundle for Play needs a release keystore.");
+                Debug.LogError("Berry Acre: an app bundle for Play needs a release keystore.");
                 EditorApplication.Exit(1);
                 return;
             }

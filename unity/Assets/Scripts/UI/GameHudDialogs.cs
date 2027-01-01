@@ -201,7 +201,7 @@ namespace TarlaKafe.UI
                 T("Verileri Sil", "Delete Data"), null, ShowResetConfirm);
 
             var about = Row(body, 540f, 64f, Color.clear);
-            Words(about, $"Cozy Farm {Application.version}", 22, UiKit.InkSoft, 0f, 0f, 0f, 0f, UiKit.Body, TextAnchor.MiddleCenter);
+            Words(about, $"Berry Acre {Application.version}", 22, UiKit.InkSoft, 0f, 0f, 0f, 0f, UiKit.Body, TextAnchor.MiddleCenter);
         }
 
         private void SetLanguage(bool turkish) => GameManager.Instance.SetLanguage(turkish);

@@ -6,6 +6,7 @@ import sys
 from content_a import CONTENT as A
 from content_b import CONTENT as B
 from content_c import CONTENT as C
+from content_rich import CONTENT as RICH
 
 LOCALES = (
     "af am ar az-AZ be bg bn-BD ca cs-CZ da-DK de-DE el-GR en-AU en-CA en-GB en-IN en-SG en-US en-ZA "
@@ -26,7 +27,7 @@ LIMITS = (30, 80, 4000)
 
 
 def main():
-    content = {**A, **B, **C}
+    content = {**A, **B, **C, **RICH}
     rows, problems = [], []
     for locale in LOCALES:
         entry = content.get(SAME_AS.get(locale, locale))
