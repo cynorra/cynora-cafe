@@ -14,7 +14,7 @@ namespace TarlaKafe.EditorTools
     {
         private const string ScenePath = "Assets/Scenes/MainGame.unity";
 
-        [MenuItem("Berry Acre/Create Main Scene")]
+        [MenuItem("Farm Cafe/Create Main Scene")]
         public static void CreateMainScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -24,7 +24,7 @@ namespace TarlaKafe.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             EnsureShadersIncluded("Standard", "Legacy Shaders/Diffuse", "Unlit/Color");
             AssetDatabase.SaveAssets();
-            Debug.Log("Berry Acre: " + ScenePath + " is ready. Press Play.");
+            Debug.Log("Farm Cafe: " + ScenePath + " is ready. Press Play.");
         }
 
         private static void EnsureShadersIncluded(params string[] names)

@@ -78,8 +78,8 @@ def feature(art):
     ImageDraw.Draw(glow).ellipse((-140, -40, 520, 330), fill=(255, 240, 205, 150))
     canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(60)))
     draw = ImageDraw.Draw(canvas)
-    text(draw, (235, 105), "Berry Acre", 104, 430, CREAM, 10, INK)
-    text(draw, (235, 196), "Farm Cooking Game", 56, 420, (255, 206, 84), 7, INK)
+    text(draw, (235, 105), "Farm Cafe", 104, 430, CREAM, 10, INK)
+    text(draw, (235, 196), "Cozy Cooking Game", 56, 420, (255, 206, 84), 7, INK)
     return canvas.convert("RGB")
 
 

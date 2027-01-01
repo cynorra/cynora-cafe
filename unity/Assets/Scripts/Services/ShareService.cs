@@ -20,9 +20,9 @@ namespace TarlaKafe.Services
                 using (var values = new AndroidJavaObject("android.content.ContentValues"))
                 using (var media = new AndroidJavaClass("android.provider.MediaStore$Images$Media"))
                 {
-                    values.Call("put", "_display_name", "berryacre_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
+                    values.Call("put", "_display_name", "farmcafe_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
                     values.Call("put", "mime_type", "image/png");
-                    values.Call("put", "relative_path", "Pictures/BerryAcre");
+                    values.Call("put", "relative_path", "Pictures/FarmCafe");
                     var collection = media.GetStatic<AndroidJavaObject>("EXTERNAL_CONTENT_URI");
                     var item = resolver.Call<AndroidJavaObject>("insert", collection, values);
                     if (item == null) return false;

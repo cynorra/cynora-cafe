@@ -1,6 +1,6 @@
-# Berry Acre — Play Console
+# Farm Cafe — Play Console
 
-Title: **Berry Acre: Farm Cooking Game**. Package: `com.cynora.cozyfarm` (unchanged).
+Title: **Farm Game: Cozy Cafe Cooking**. Package: `com.cynora.cozyfarm` (unchanged).
 The web pages stay under `/cozy-farm/` so links already in builds keep working.
 
 Default listing language: **en-US**.
