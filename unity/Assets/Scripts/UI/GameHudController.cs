@@ -208,7 +208,7 @@ namespace TarlaKafe.UI
         private void BuildBottomButtons()
         {
             var toggle = UiKit.Place(UiKit.Rect("Toggle", _safeArea), Vector2.zero, new Vector2(12f, 18f), new Vector2(340f, 104f));
-            var face = UiKit.Button(toggle, UiKit.Honey, 34f, ToggleWorld);
+            var face = UiKit.Button(toggle, UiKit.Honey, 34f, SwitchWorld);
             _toggleIcon = UiKit.Icon(face, IconFactory.Get("home"), 66f, new Vector2(0f, 0.5f), new Vector2(16f, 0f));
             _toggleLabel = UiKit.Outlined(UiKit.Label(face, "", 34, Color.white), UiKit.Hex(0x8A4B00), 3f);
             UiKit.Stretch(_toggleLabel.rectTransform, 82f, 0f, 8f, 0f);
@@ -577,6 +577,13 @@ namespace TarlaKafe.UI
             Refresh();
         }
 
+        /// <summary>The farm/cafe button: the one natural break where an interstitial may appear.</summary>
+        private void SwitchWorld()
+        {
+            ToggleWorld();
+            if (GameManager.Instance.State.TutorialStep >= GameManager.TutorialSteps) _adMob.ShowInterstitialIfDue();
+        }
+
         private void WatchForGem()
         {
             if (GameManager.Instance.AdGemsLeft <= 0)
@@ -669,6 +676,7 @@ namespace TarlaKafe.UI
             if (_safeArea == null) return;
             MatchScreen();
             var area = Screen.safeArea;
+            area.yMin += _adMob.BannerPixels;
             _safeArea.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
             _safeArea.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
 

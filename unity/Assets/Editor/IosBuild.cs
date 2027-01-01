@@ -13,14 +13,14 @@ namespace TarlaKafe.EditorTools
 {
     /// <summary>
     /// Writes the Xcode project to Build/iOS. A Mac then runs "pod install" and archives it
-    /// (.github/workflows/unity-ios.yml). Option: -tkVersionCode N sets the build number.
+    /// (.github/workflows/unity-ios.yml). Options: -tkVersionCode N sets the build number;
+    /// -tkRealAds 1 uses the real ad units (store release).
     /// </summary>
     public static class IosBuild
     {
         private const string BundleId = "com.cynora.cozyfarm";
         private const string Version = "0.8.0";
-        // Google's public sample app id; replace with the real iOS AdMob app id before release.
-        private const string AdMobAppId = "ca-app-pub-3940256099942544~1458002511";
+        private const string AdMobAppId = "ca-app-pub-4674211063760769~9086550190";
         private const string TrackingText = "This lets the game show you ads that are more relevant to you.";
         private const string IconPath = "Assets/Art/app_icon.png";
         private const string Output = "Build/iOS";
@@ -39,7 +39,8 @@ namespace TarlaKafe.EditorTools
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
-            PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.iOS, "GOOGLE_MOBILE_ADS");
+            PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.iOS,
+                Option("-tkRealAds") == "1" ? "GOOGLE_MOBILE_ADS;TK_REAL_ADS" : "GOOGLE_MOBILE_ADS");
 
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
             if (icon == null) throw new InvalidOperationException("App icon is missing: " + IconPath);

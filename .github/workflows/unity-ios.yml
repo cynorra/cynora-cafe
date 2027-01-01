@@ -15,6 +15,10 @@ on:
         description: 'Upload the signed IPA to TestFlight'
         type: boolean
         default: false
+      real_ads:
+        description: 'Use the real AdMob units (store release only)'
+        type: boolean
+        default: false
 
 concurrency:
   group: unity-ios-${{ github.ref }}
@@ -55,7 +59,7 @@ jobs:
           targetPlatform: iOS
           versioning: None
           buildMethod: TarlaKafe.EditorTools.IosBuild.CiBuild
-          customParameters: -tkVersionCode ${{ github.run_number }}
+          customParameters: -tkVersionCode ${{ github.run_number }} -tkRealAds ${{ inputs.real_ads == true && '1' || '0' }}
 
       # A tar keeps the executable bits of Unity's build tools.
       - run: tar -czf xcode-project.tar.gz -C unity/Build/iOS .

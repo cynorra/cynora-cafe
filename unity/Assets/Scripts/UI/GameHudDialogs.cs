@@ -235,10 +235,10 @@ namespace TarlaKafe.UI
             Words(row, T(
                     "Oyun ilerlemen yalnızca bu cihazda saklanır. Oyun hesap açmanı istemez ve senden isim, e-posta gibi bilgi toplamaz.\n\n" +
                     "Ayarlar > Verileri Sil üzerinden cihazdaki tüm oyun verilerini istediğin zaman kalıcı olarak silebilirsin.\n\n" +
-                    "Ödüllü reklamlar Google AdMob ile gösterilir. AdMob, reklam sunmak için cihaz kimliği gibi verileri Google'ın gizlilik politikasına göre işleyebilir.",
+                    "Reklamlar Google AdMob ile gösterilir. AdMob, reklam sunmak için cihaz kimliği gibi verileri Google'ın gizlilik politikasına göre işleyebilir.",
                     "Your progress is stored only on this device. The game needs no account and does not ask for your name or e-mail.\n\n" +
                     "You can permanently delete all local game data anytime via Settings > Delete Data.\n\n" +
-                    "Rewarded ads are served by Google AdMob, which may process data such as the advertising ID under Google's privacy policy."),
+                    "Ads are served by Google AdMob, which may process data such as the advertising ID under Google's privacy policy."),
                 23, UiKit.Ink, 22f, 16f, 22f, 16f, UiKit.Body, TextAnchor.UpperLeft);
 
             ActionButton(body, TopCenter, new Vector2(0f, -464f), new Vector2(630f, 78f), UiKit.Grape,

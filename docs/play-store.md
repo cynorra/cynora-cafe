@@ -19,7 +19,7 @@ Default listing language: **en-US**.
 - App access: all features available without login
 - Advertising ID: **Yes** — advertising, analytics, fraud prevention
 - Target audience: **13 and over** (not directed at children)
-- Content rating questionnaire: game; no violence, sex, language, drugs, gambling, user interaction or purchases. Rewarded ads only.
+- Content rating questionnaire: game; no violence, sex, language, drugs, gambling, user interaction or purchases. Ads: banner, interstitial, rewarded.
 - News / government / financial / health features: No
 - In-app purchases: none
 
@@ -41,8 +41,8 @@ disclosure for the Mobile Ads SDK: https://developers.google.com/admob/android/p
 Check it again when the SDK is updated.
 
 ## Before production
-1. Create the AdMob app and rewarded ad unit; replace the test ids in
-   `unity/Assets/Editor/AndroidBuild.cs` and `unity/Assets/Scripts/Services/AdMobBridge.cs`.
+1. AdMob ids are set for both platforms (`AdMobBridge.cs`). Real units only in the Android AAB and in an
+   iOS build run with `real_ads`; other builds show test ads.
 2. Publish a consent message in AdMob > Privacy & messaging (EEA/UK), or the form never appears.
 3. Test on a real phone.
 4. Run the "Unity Android Build" workflow with **build_aab** and upload the `.aab`.

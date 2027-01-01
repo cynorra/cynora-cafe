@@ -28,8 +28,7 @@ namespace TarlaKafe.EditorTools
         private const string PackageName = "com.cynora.cozyfarm";
         private const string Version = "0.8.0";
         private const int VersionCode = 9;
-        // Google's public sample app id; replace with the real AdMob app id before release.
-        private const string AdMobAppId = "ca-app-pub-3940256099942544~3347511713";
+        private const string AdMobAppId = "ca-app-pub-4674211063760769~2504829976";
         private const string IconPath = "Assets/Art/app_icon.png";
 
         public static void Configure()
@@ -49,7 +48,9 @@ namespace TarlaKafe.EditorTools
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Android, "GOOGLE_MOBILE_ADS");
+            // Only the bundle that goes to Play carries the real ad units.
+            PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Android,
+                Option("-tkAab", "TK_AAB") == "1" ? "GOOGLE_MOBILE_ADS;TK_REAL_ADS" : "GOOGLE_MOBILE_ADS");
             SetIcon();
             SetAdMobAppId();
             AssetDatabase.SaveAssets();
