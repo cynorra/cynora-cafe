@@ -1,6 +1,6 @@
 using System;
 using UnityEngine;
-#if GOOGLE_MOBILE_ADS && UNITY_ANDROID
+#if GOOGLE_MOBILE_ADS && (UNITY_ANDROID || UNITY_IOS)
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
 #endif
@@ -13,12 +13,16 @@ namespace TarlaKafe.Services
     /// </summary>
     public class AdMobBridge : MonoBehaviour
     {
+#if UNITY_IOS
+        public const string TestRewardedAdUnitId = "ca-app-pub-3940256099942544/1712485313";
+#else
         public const string TestRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917";
+#endif
 
         /// <summary>True while an ad is on screen.</summary>
         public bool Busy { get; private set; }
 
-#if GOOGLE_MOBILE_ADS && UNITY_ANDROID && !UNITY_EDITOR
+#if GOOGLE_MOBILE_ADS && (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         private RewardedAd _ad;
         private bool _started;
         private bool _loading;

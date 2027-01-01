@@ -137,6 +137,7 @@ namespace TarlaKafe.UI
 
             _badgeLayer = UiKit.Stretch(UiKit.Rect("Badges", transform));
             _safeArea = UiKit.Stretch(UiKit.Rect("SafeArea", transform));
+            _safeArea.gameObject.AddComponent<SafeAreaFitter>();
             BuildTopBar();
             for (int i = 0; i < _chips.Length; i++) _chips[i] = BuildChip(i);
             _order = BuildOrderCard();

@@ -1,11 +1,17 @@
 using System;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace TarlaKafe.Services
 {
-    /// <summary>Saves a picture to the gallery and opens Android's share sheet (Android 10+, no permission needed).</summary>
+    /// <summary>Opens the system share sheet with a picture. Android saves it to the gallery first (Android 10+, no permission needed).</summary>
     public static class ShareService
     {
+#if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern bool _CafeShare(byte[] png, int length, string message);
+#endif
+
         public static bool Share(byte[] png, string message)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -52,6 +58,8 @@ namespace TarlaKafe.Services
                 Debug.LogWarning("Share failed: " + e.Message);
                 return false;
             }
+#elif UNITY_IOS && !UNITY_EDITOR
+            return _CafeShare(png, png.Length, message);
 #else
             return false;
 #endif
