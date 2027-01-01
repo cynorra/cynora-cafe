@@ -1,45 +1,62 @@
-# Farm Cafe — App Store Connect (en-US, draft)
+# Farm Cafe — App Store Connect
 
-Bundle ID `com.cynora.cozyfarm`, SKU `cozyfarm`, version 1.0.
+Bundle ID `com.cynora.cozyfarm`, SKU `cozyfarm`, version 1.0. Copy drafted with Gemini, fact-checked against the game.
 
-## Listing
-- Name: `Farm Game: Cozy Cafe Cooking`
-- Subtitle: `Grow, cook and serve offline`
-- Keywords: `farming,offline,restaurant,chef,harvest,crops,kitchen,bakery,relaxing,idle,garden,food,serve`
-- Promotional text: `Grow your own crops, cook farm-to-table dishes and serve your regulars in a cozy cafe. Relax at your own pace, even offline.`
 - Category: Games > Simulation (second: Casual)
 - Support URL: https://cynorra.github.io/cozy-farm/
 - Privacy policy URL: https://cynorra.github.io/cozy-farm/privacy-policy.html
 
+## Listing (en-US)
+- Name: `Farm Game: Cozy Cafe Cooking`
+- Subtitle: `Grow Crops, Brew & Decorate`
+- Keywords: `bakery,harvest,coffee,latte,idle,offline,relaxing,decorate,bread,soup,garden,kitchen,chef,bake,brew`
+- Promotional text: `Slow down and run your own cozy cafe. Harvest fresh crops, cook warm treats, learn what your regulars love and build friendships, even offline.`
+
 ### Description
-Farm Cafe is a cozy farm game and cooking game in one. Grow crops on your own little farm, turn the harvest into tasty dishes and serve them in your cafe. No rush, no stress: play at your own pace, even offline.
+Welcome to a warm, unhurried world where your garden feeds your kitchen. Farm Cafe blends relaxing harvest routines with the charm of running a neighborhood cafe.
 
-GROW YOUR FARM
-- Plant wheat, tomatoes, strawberries and coffee
-- Collect fresh eggs and milk
-- Water your crops and harvest them when they are ready
-- Open new soil plots, upgrade your watering system and build bigger storage
+PLANT, WATER AND HARVEST
+Grow wheat, ripe tomatoes, sweet strawberries and coffee. Collect eggs and milk, water your crops and open new plots as your little farm grows. Upgrade your watering system and storage so your pantry is always ready.
 
-COOK FARM TO TABLE
-- 9 recipes: bread, tomato soup, grilled sandwich, omelette, strawberry lemonade, black coffee, latte, milkshake and strawberry tart
-- Every dish starts with what you grow
-- Unlock new crops and recipes as you level up
+COOK 9 COMFORTING RECIPES
+Turn your harvest into bread, tomato soup, a grilled sandwich, an omelette, strawberry lemonade, black coffee, latte, milkshake and strawberry tart.
 
-RUN A COZY CAFE
-- Serve regular guests who remember you
-- Learn their favorite food for bigger tips
-- Build friendships and receive gifts from your neighbors
-- Add tables and decorate with a herb shelf, fairy lights, a window bench and a coffee poster
+SERVE GUESTS WHO REMEMBER YOU
+Every regular has a story and a favorite dish. Learn what they love to earn bigger tips, deepen your friendships and receive gifts.
 
-ALWAYS SOMETHING TO DO
-- Daily quests with coin and gem rewards
-- Your cafe keeps earning while you are away
-- Share a picture of your cafe with friends
+MAKE THE SPACE YOUR OWN
+Add tables and decorate with a herb shelf, fairy lights, a window bench and a coffee poster. Then share a picture of your cafe.
 
-PLAY OFFLINE
-No wifi needed to farm, cook and serve. Rewarded ads are optional and need an internet connection.
+PLAY AT YOUR OWN PACE
+Complete daily quests for coin and gem rewards, and let your cafe keep earning while you are away. You can farm, cook and serve offline. The game is free with ads and has no in-app purchases; ads need an internet connection.
 
-In-game languages: English and Turkish.
+Available in English and Turkish.
+
+## Listing (tr)
+- Name: `Çiftlik Oyunu: Kafe ve Yemek`
+- Subtitle: `Ekin Büyüt, Pişir ve Süsle`
+- Keywords: `bahçe,hasat,kahve,ekmek,çorba,çevrimdışı,sakin,dekor,mutfak,dükkan,arkadaş,tarif,fırın,çilek,süt`
+- Promotional text: `Sakin kafene hoş geldin. Taze ürünler yetiştir, sıcak lezzetler hazırla, müdavimlerinin favorilerini öğren ve çevrimdışı da keyifle oyna.`
+
+### Description
+Bahçendeki emeğin mutfağında lezzete dönüştüğü sıcak ve huzurlu bir dünyaya adım at. Rahatlatıcı hasat keyfi, şirin bir mahalle kafesinin samimiyetiyle buluşuyor.
+
+EK, SULA VE HASAT ET
+Buğday, domates, çilek ve kahve yetiştir. Yumurta ve süt topla, ekinlerini sula ve çiftliğin büyüdükçe yeni ekim alanları aç. Sulama sistemini ve deponu geliştir.
+
+9 SICAK TARİF HAZIRLA
+Hasadını ekmek, domates çorbası, tost, omlet, çilekli limonata, sade kahve, latte, milkshake ve çilekli tarta dönüştür.
+
+SENİ HATIRLAYAN MÜDAVİMLER
+Her müdavimin bir hikâyesi ve favori yemeği var. Ne sevdiklerini öğren, daha yüksek bahşiş kazan, dostluğunu ilerlet ve hediyeler al.
+
+KAFEN SENİN TARZIN
+Yeni masalar ekle; bitki rafı, peri ışıkları, pencere önü sediri ve kahve posteriyle süsle. Sonra kafenin görselini paylaş.
+
+KENDİ HIZINDA OYNA
+Günlük görevleri tamamlayıp altın ve elmas kazan; sen yokken de kafen kazanmaya devam etsin. Tarla, mutfak ve servis çevrimdışı oynanır. Oyun ücretsizdir, reklam içerir, uygulama içi satın alma yoktur; reklamlar internet bağlantısı ister.
+
+Türkçe ve İngilizce dil desteği vardır.
 
 ## App Privacy (draft)
 Data types are from Google's iOS disclosure for the Mobile Ads SDK

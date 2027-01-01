@@ -10,10 +10,14 @@ namespace TarlaKafe.World
     /// <summary>
     /// Desktop-only layout check: run the player with "-previewShots folder" and it saves farm and
     /// cafe screenshots, then quits. Never compiled into the Android build.
+    /// For store art: "-previewScale 3" saves at three times the window size, "-previewLang tr|en"
+    /// takes every shot in that language.
     /// </summary>
     public class PreviewCapture : MonoBehaviour
     {
         private string _folder;
+        private int _scale = 1;
+        private string _language;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -21,13 +25,24 @@ namespace TarlaKafe.World
             var args = System.Environment.GetCommandLineArgs();
             int i = System.Array.IndexOf(args, "-previewShots");
             if (i < 0 || i + 1 >= args.Length) return;
-            new GameObject("PreviewCapture").AddComponent<PreviewCapture>()._folder = args[i + 1];
+            var capture = new GameObject("PreviewCapture").AddComponent<PreviewCapture>();
+            capture._folder = args[i + 1];
+            int s = System.Array.IndexOf(args, "-previewScale");
+            if (s >= 0 && s + 1 < args.Length && int.TryParse(args[s + 1], out var scale)) capture._scale = Mathf.Clamp(scale, 1, 4);
+            int l = System.Array.IndexOf(args, "-previewLang");
+            if (l >= 0 && l + 1 < args.Length) capture._language = args[l + 1];
         }
 
         private IEnumerator Start()
         {
             Directory.CreateDirectory(_folder);
             yield return new WaitForSeconds(2f);
+            if (_language != null)
+            {
+                GameManager.Instance.SkipTutorial();
+                GameManager.Instance.SetLanguage(_language == "tr");
+                yield return new WaitForSeconds(0.5f);
+            }
             yield return Shot("1_start.png");
 
             // Every look at once: ready, growing, empty and locked plots.
@@ -80,7 +95,7 @@ namespace TarlaKafe.World
             yield return Shot("6_serve.png");
             yield return new WaitForSeconds(3f);
 
-            foreach (var name in new[] { "BookButton", "MenuButton", "Settings" })
+            foreach (var name in new[] { "BookButton", "MenuButton", "Quests", "Settings" })
             {
                 Click(name);
                 yield return new WaitForSeconds(0.3f);
@@ -89,7 +104,7 @@ namespace TarlaKafe.World
                 yield return null;
             }
 
-            manager.SetLanguage(false);
+            if (_language == null) manager.SetLanguage(false);
             yield return new WaitForSeconds(0.5f);
             yield return Shot("8_english.png");
             Application.Quit();
@@ -105,7 +120,7 @@ namespace TarlaKafe.World
         private IEnumerator Shot(string file)
         {
             yield return new WaitForEndOfFrame();
-            var texture = ScreenCapture.CaptureScreenshotAsTexture();
+            var texture = ScreenCapture.CaptureScreenshotAsTexture(_scale);
             File.WriteAllBytes(Path.Combine(_folder, file), texture.EncodeToPNG());
             Destroy(texture);
         }
