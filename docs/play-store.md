@@ -41,8 +41,9 @@ disclosure for the Mobile Ads SDK: https://developers.google.com/admob/android/p
 Check it again when the SDK is updated.
 
 ## Before production
-1. AdMob ids are set for both platforms (`AdMobBridge.cs`). Real units only in the Android AAB and in an
-   iOS build run with `real_ads`; other builds show test ads.
+1. AdMob ids are set for both platforms (`AdMobBridge.cs`). Real units only in builds run with
+   `real_ads` (Android and iOS); other builds, the closed test AAB included, show test ads.
 2. Publish a consent message in AdMob > Privacy & messaging (EEA/UK), or the form never appears.
 3. Test on a real phone.
-4. Run the "Unity Android Build" workflow with **build_aab** and upload the `.aab`.
+4. Run the "Unity Android Build" workflow with **build_aab** (add **real_ads** for
+   the production release only) and upload the `.aab`.

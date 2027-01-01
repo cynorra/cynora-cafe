@@ -18,7 +18,8 @@ namespace TarlaKafe.EditorTools
     /// Build options come from the command line (CI, where environment variables do not reach the
     /// build container) or from the environment (local):
     ///   -tkVersionCode N / TK_VERSION_CODE; -tkEmulator 1 / TK_EMULATOR adds x86-64;
-    ///   -tkAab 1 / TK_AAB builds an app bundle.
+    ///   -tkAab 1 / TK_AAB builds an app bundle; -tkRealAds 1 / TK_REAL_ADS switches to the real ad units
+    ///   (production releases only: testers must not see live ads).
     /// Signing: -androidKeystoreName, -androidKeystorePass, -androidKeyaliasName, -androidKeyaliasPass
     /// or TK_KEYSTORE, TK_KEYSTORE_PASS, TK_KEY_ALIAS, TK_KEY_PASS (never store the passwords in the
     /// project). Without a keystore an APK is debug-signed and an app bundle is refused.
@@ -48,9 +49,9 @@ namespace TarlaKafe.EditorTools
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            // Only the bundle that goes to Play carries the real ad units.
+            // Test ads unless asked: a closed test bundle must not carry the live units.
             PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Android,
-                Option("-tkAab", "TK_AAB") == "1" ? "GOOGLE_MOBILE_ADS;TK_REAL_ADS" : "GOOGLE_MOBILE_ADS");
+                Option("-tkRealAds", "TK_REAL_ADS") == "1" ? "GOOGLE_MOBILE_ADS;TK_REAL_ADS" : "GOOGLE_MOBILE_ADS");
             SetIcon();
             SetAdMobAppId();
             AssetDatabase.SaveAssets();

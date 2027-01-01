@@ -3,12 +3,6 @@ using UnityEngine;
 #if GOOGLE_MOBILE_ADS && (UNITY_ANDROID || UNITY_IOS)
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
-// Android has only a rewarded interstitial unit; iOS has a plain rewarded one.
-#if UNITY_ANDROID
-using Rewarded = GoogleMobileAds.Api.RewardedInterstitialAd;
-#else
-using Rewarded = GoogleMobileAds.Api.RewardedAd;
-#endif
 #endif
 
 namespace TarlaKafe.Services
@@ -22,7 +16,7 @@ namespace TarlaKafe.Services
     public class AdMobBridge : MonoBehaviour
     {
 #if UNITY_IOS && TK_REAL_ADS
-        private const string RewardedUnitId = "ca-app-pub-4674211063760769/7298680011";
+        private const string RewardedUnitId = "ca-app-pub-4674211063760769/7680456413";
         private const string BannerUnitId = "ca-app-pub-4674211063760769/7430541952";
         private const string InterstitialUnitId = ""; // no iOS interstitial unit yet
 #elif UNITY_IOS
@@ -30,11 +24,11 @@ namespace TarlaKafe.Services
         private const string BannerUnitId = "ca-app-pub-3940256099942544/2934735716";
         private const string InterstitialUnitId = "";
 #elif TK_REAL_ADS
-        private const string RewardedUnitId = "ca-app-pub-4674211063760769/9267824073";
+        private const string RewardedUnitId = "ca-app-pub-4674211063760769/8770176801";
         private const string BannerUnitId = "ca-app-pub-4674211063760769/8555921361";
         private const string InterstitialUnitId = "ca-app-pub-4674211063760769/2621068406";
 #else
-        private const string RewardedUnitId = "ca-app-pub-3940256099942544/5354046379";
+        private const string RewardedUnitId = "ca-app-pub-3940256099942544/5224354917";
         private const string BannerUnitId = "ca-app-pub-3940256099942544/6300978111";
         private const string InterstitialUnitId = "ca-app-pub-3940256099942544/1033173712";
 #endif
@@ -48,7 +42,7 @@ namespace TarlaKafe.Services
         public float BannerPixels { get; private set; }
 
 #if GOOGLE_MOBILE_ADS && (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
-        private Rewarded _ad;
+        private RewardedAd _ad;
         private InterstitialAd _interstitial;
         private BannerView _banner;
         private bool _loadingInterstitial;
@@ -109,7 +103,7 @@ namespace TarlaKafe.Services
         {
             if (!_started || _loading || _ad != null) return;
             _loading = true;
-            Rewarded.Load(RewardedUnitId, new AdRequest(), (ad, error) =>
+            RewardedAd.Load(RewardedUnitId, new AdRequest(), (ad, error) =>
             {
                 _loading = false;
                 if (error != null)

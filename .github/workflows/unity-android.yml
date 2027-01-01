@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      real_ads:
+        description: 'Use the real AdMob units (production release only, never for testing)'
+        required: false
+        default: false
+        type: boolean
       emulator_x86_64:
         description: 'Include x86_64 architecture for emulators (LDPlayer)'
         required: false
@@ -112,6 +117,7 @@ jobs:
           customParameters: >-
             -tkVersionCode ${{ env.VERSION_CODE }}
             -tkAab ${{ inputs.build_aab == true && '1' || '0' }}
+            -tkRealAds ${{ inputs.real_ads == true && '1' || '0' }}
             -tkEmulator ${{ (github.event_name == 'push' || inputs.emulator_x86_64 == true) && '1' || '0' }}
 
       - name: Upload Android build artifact
