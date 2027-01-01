@@ -52,4 +52,4 @@ Depo ayarlarında (Settings > Secrets and variables > Actions) şunlar olmalı; 
 
 ## Yayından önce
 - `Editor/AndroidBuild.cs` içindeki AdMob uygulama kimliği ve `Services/AdMobBridge.cs` içindeki reklam birimi hâlâ Google'ın test değerleri.
-- Oyun `https://cynora.com/cozy-farm/privacy` adresine bağlanıyor; bu sayfa yayında olmalı (metin: `docs/cozy-farm-privacy.md`).
+- Oyun `https://cynorra.github.io/cozy-farm/` altındaki gizlilik ve veri silme sayfalarına bağlanıyor (`cynorra.github.io` deposu).

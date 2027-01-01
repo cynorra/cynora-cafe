@@ -169,7 +169,8 @@ namespace TarlaKafe.UI
 
         // ---------- settings ----------
 
-        private const string AppPrivacyPolicyUrl = "https://cynora.com/cozy-farm/privacy";
+        private const string AppPrivacyPolicyUrl = "https://cynorra.github.io/cozy-farm/privacy-policy.html";
+        private const string DataDeletionUrl = "https://cynorra.github.io/cozy-farm/delete-account.html";
 
         private void OpenSettings() => ShowSettings();
 
@@ -229,7 +230,7 @@ namespace TarlaKafe.UI
         private void ShowPrivacy()
         {
             bool hasConsentOptions = _adMob != null && _adMob.CanChangePrivacyOptions;
-            var body = Dialog(T("Gizlilik", "Privacy"), hasConsentOptions ? 820f : 728f, ShowPrivacy);
+            var body = Dialog(T("Gizlilik", "Privacy"), hasConsentOptions ? 908f : 816f, ShowPrivacy);
             var row = Row(body, 8f, 440f, UiKit.Cream);
             Words(row, T(
                     "Oyun ilerlemen yalnızca bu cihazda saklanır. Oyun hesap açmanı istemez ve senden isim, e-posta gibi bilgi toplamaz.\n\n" +
@@ -246,10 +247,13 @@ namespace TarlaKafe.UI
             ActionButton(body, TopCenter, new Vector2(0f, -554f), new Vector2(630f, 78f), UiKit.Sky,
                 T("Google Gizlilik Politikası", "Google Privacy Policy"), null,
                 () => Application.OpenURL("https://policies.google.com/privacy"));
+            ActionButton(body, TopCenter, new Vector2(0f, -644f), new Vector2(630f, 78f), UiKit.Berry,
+                T("Veri Silme Bilgisi", "Data Deletion Info"), null,
+                () => Application.OpenURL(DataDeletionUrl));
 
             if (hasConsentOptions)
             {
-                ActionButton(body, TopCenter, new Vector2(0f, -644f), new Vector2(630f, 78f), UiKit.Leaf,
+                ActionButton(body, TopCenter, new Vector2(0f, -734f), new Vector2(630f, 78f), UiKit.Leaf,
                     T("Reklam Tercihleri", "Ad Preferences"), null,
                     () => _adMob.ShowPrivacyOptions(err =>
                     {

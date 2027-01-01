@@ -2,7 +2,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using TarlaKafe.UI;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
@@ -51,7 +50,7 @@ namespace TarlaKafe.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Android, "GOOGLE_MOBILE_ADS");
-            MakeIcon();
+            SetIcon();
             SetAdMobAppId();
             AssetDatabase.SaveAssets();
             Debug.Log("Cozy Farm: Android configured.");
@@ -119,30 +118,11 @@ namespace TarlaKafe.EditorTools
             if (!string.IsNullOrEmpty(value)) apply(value);
         }
 
-        /// <summary>App icon: the cafe house from the in-game icon set on a warm background.</summary>
-        private static void MakeIcon()
+        /// <summary>App icon: the same art as the Play Store icon (store/graphics.py).</summary>
+        private static void SetIcon()
         {
-            const int size = 512;
-            var house = IconFactory.Get("home").texture;
-            var icon = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float u = x / (size - 1f), v = y / (size - 1f);
-                    var color = Color.Lerp(new Color(0.45f, 0.72f, 0.25f), new Color(0.62f, 0.86f, 0.98f), Mathf.SmoothStep(0f, 1f, v * 1.6f - 0.3f));
-                    float hu = (u - 0.5f) / 0.72f + 0.5f, hv = (v - 0.5f) / 0.72f + 0.5f;
-                    if (hu > 0f && hu < 1f && hv > 0f && hv < 1f)
-                    {
-                        var over = house.GetPixelBilinear(hu, hv);
-                        color = Color.Lerp(color, new Color(over.r, over.g, over.b), over.a);
-                    }
-                    icon.SetPixel(x, y, color);
-                }
-            }
-            File.WriteAllBytes(IconPath, icon.EncodeToPNG());
-            AssetDatabase.ImportAsset(IconPath);
             var asset = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (asset == null) throw new InvalidOperationException("App icon is missing: " + IconPath);
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { asset }, IconKind.Any);
         }
 
